@@ -197,8 +197,9 @@ public class TreasureMods {
 	public static boolean oaUseSwing() { return oaUseSwing; }
 	public static boolean oaArmor() { return oaArmor; }
 
-	// Fullbright (gamma is applied by the overlay) + its Clear Water option (less fog underwater)
+	// Fullbright (EntityRenderer.tcGamma: the lightmap reads it live) + its Clear Water option (less fog underwater)
 	private static boolean fullbright = false, clearWater = true;
+	public static boolean fullbright() { return fullbright; }
 	public static boolean clearWater() { return (fullbright && clearWater) || clearLiquids; }
 	// Clear Liquids: no thick fog or overlay while you are inside water or lava
 	private static boolean clearLiquids = false;

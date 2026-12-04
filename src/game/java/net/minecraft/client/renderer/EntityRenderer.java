@@ -737,6 +737,15 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 	private final float[] tcLmKey = new float[8];
 	private int[] tcLmPrev;
 
+	/**
+	 * Treasure Client: the brightness the lightmap uses. Fullbright pushes it far past the
+	 * Brightness slider's top, read live from the Mod Menu switch, so it turns on and off at
+	 * once (it used to be written into the saved options and only took effect after a reload).
+	 */
+	private float tcGamma() {
+		return net.minecraft.client.gui.TreasureMods.fullbright() ? 1000.0F : this.mc.gameSettings.gammaSetting;
+	}
+
 	/** True if nothing the lightmap depends on changed since it was last built. */
 	private boolean tcLightmapSame(World world, float sun, float partialTicks) {
 		float[] k = this.tcLmKey;
@@ -749,14 +758,14 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 		boolean same = this.tcLmValid && this.tcLmWorld == world && k[0] == sun && k[1] == this.torchFlickerX
 				&& k[2] == (world.getLastLightningBolt() > 0 ? 1.0F : 0.0F) && k[3] == boss
 				&& k[4] == (float) world.provider.getDimensionType().getId() && k[5] == nv
-				&& k[6] == this.mc.gameSettings.gammaSetting;
+				&& k[6] == this.tcGamma();
 		k[0] = sun;
 		k[1] = this.torchFlickerX;
 		k[2] = world.getLastLightningBolt() > 0 ? 1.0F : 0.0F;
 		k[3] = boss;
 		k[4] = (float) world.provider.getDimensionType().getId();
 		k[5] = nv;
-		k[6] = this.mc.gameSettings.gammaSetting;
+		k[6] = this.tcGamma();
 		this.tcLmWorld = world;
 		return same;
 	}
@@ -836,7 +845,7 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 						f10 = 1.0F;
 					}
 
-					float f16 = this.mc.gameSettings.gammaSetting;
+					float f16 = this.tcGamma();
 					float f17 = 1.0F - f8;
 					float f13 = 1.0F - f9;
 					float f14 = 1.0F - f10;

@@ -2156,8 +2156,8 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     // Treasure Client no longer overrides the game's video options (render
     // distance, particles, graphics, clouds, FOV, framerate cap…) — those are
     // the game's own Video Settings and it was wrong to silently rewrite them.
-    // The ONLY engine option we still drive is Fullbright, which has no in-game
-    // equivalent: it pushes gamma very high (and restores it to normal when off).
+    // Fullbright no longer touches them either: the game reads the switch live (1.6). This only puts back
+    // a brightness the old Fullbright left in the saved options, so the Brightness slider is yours again.
     function applyFullbrightToEngine() {
       try {
         var existing = localStorage.getItem(OPT_KEY);
@@ -2165,7 +2165,8 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         var map = {};
         lines.forEach(function (ln) { var i = ln.indexOf(':'); if (i > 0) map[ln.substring(0, i)] = ln.substring(i + 1); });
         if (!map['version']) map['version'] = '1343';
-        map['gamma'] = state.fullbright ? '1000.0' : '1.0';
+        if (!(parseFloat(map['gamma']) > 1)) return true; // only undo a value left by the old Fullbright
+        map['gamma'] = '1.0';
         var out = Object.keys(map).map(function (k) { return k + ':' + map[k]; }).join('\n') + '\n';
         localStorage.setItem(OPT_KEY, b64encodeStr(out));
         return true;
@@ -2495,13 +2496,6 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           if (changed) { save(); writeModsToEngine(); }
         }
       } catch (e) {}
-    }
-    function flashPerfNote() {
-      var n = $('#tc-perf-note');
-      if (!n) return;
-      n.textContent = 'Saved. Click “Apply & Reload” to see the new framerate now.';
-      clearTimeout(flashPerfNote._t);
-      flashPerfNote._t = setTimeout(function () { n.textContent = ''; }, 5000);
     }
 
     /* ---------- open / close ---------- */
@@ -3771,7 +3765,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         sw.classList.toggle('on', on);
         state[key] = on; save();
         try {
-          if (key === 'fullbright') { applyFullbrightToEngine(); showModFlash('Fullbright ' + (state.fullbright ? 'ON' : 'OFF') + ' — reload to apply'); }
+          if (key === 'fullbright') showModFlash('Fullbright ' + (state.fullbright ? 'ON' : 'OFF'));
           // Apply BOTH paths on every toggle — same as the config sub-page does.
           // Engine mods ride the tcmods bridge (writeModsToEngine); HUD mods are
           // DOM-side (applyHud). Doing both makes one toggle click fully apply.
@@ -4032,8 +4026,19 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     }
     var keyEls = {};
     $$('#tc-keystrokes span[data-key]').forEach(function (el) { keyEls[el.dataset.key] = el; });
-    window.addEventListener('keydown', function (e) { if (keyEls[e.code]) keyEls[e.code].classList.add('down'); });
-    window.addEventListener('keyup', function (e) { if (keyEls[e.code]) keyEls[e.code].classList.remove('down'); });
+    // A press stays lit for at least KS_MIN_LIT ms (and as long as it's held). The 1.5 keys fade in over 70 ms,
+    // so a quick click or a touchpad tap was released before it showed and LMB/RMB looked dead.
+    var KS_MIN_LIT = 120, ksLitAt = {};
+    function ksDown(k) { var el = keyEls[k]; if (!el) return; clearTimeout(el.__tcOff); ksLitAt[k] = performance.now(); el.classList.add('down'); }
+    function ksUp(k) {
+      var el = keyEls[k]; if (!el) return;
+      var left = KS_MIN_LIT - (performance.now() - (ksLitAt[k] || 0));
+      clearTimeout(el.__tcOff);
+      if (left > 0) el.__tcOff = setTimeout(function () { el.classList.remove('down'); }, left); else el.classList.remove('down');
+    }
+    function ksClear(k) { var el = keyEls[k]; if (el) { clearTimeout(el.__tcOff); el.classList.remove('down'); } }
+    window.addEventListener('keydown', function (e) { ksDown(e.code); });
+    window.addEventListener('keyup', function (e) { ksUp(e.code); });
 
     /* ---------- Zoom (hold key) — drives the Java FOV multiplier via tczoom ---------- */
     // Only zooms during actual gameplay (pointer locked, GUI closed) and only if
@@ -4067,12 +4072,12 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     // Capture phase + both window and document so it still registers while the
     // engine has pointer lock during gameplay.
     function mouseDown(e) {
-      if (e.button === 0) { clicks.push(performance.now()); if (keyEls['MouseL']) keyEls['MouseL'].classList.add('down'); }
-      if (e.button === 2 && keyEls['MouseR']) keyEls['MouseR'].classList.add('down');
+      if (e.button === 0) { clicks.push(performance.now()); ksDown('MouseL'); }
+      if (e.button === 2) ksDown('MouseR');
     }
     function mouseUp(e) {
-      if (e.button === 0 && keyEls['MouseL']) keyEls['MouseL'].classList.remove('down');
-      if (e.button === 2 && keyEls['MouseR']) keyEls['MouseR'].classList.remove('down');
+      if (e.button === 0) ksUp('MouseL');
+      if (e.button === 2) ksUp('MouseR');
     }
     // One listener pair on window (capture phase) — this already catches clicks
     // during pointer-locked gameplay. Registering on document too would double-
@@ -4080,7 +4085,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     window.addEventListener('mousedown', mouseDown, true);
     window.addEventListener('mouseup', mouseUp, true);
     // safety: if focus is lost mid-hold, clear the held states
-    window.addEventListener('blur', function () { if (keyEls['MouseL']) keyEls['MouseL'].classList.remove('down'); if (keyEls['MouseR']) keyEls['MouseR'].classList.remove('down'); });
+    window.addEventListener('blur', function () { for (var k in keyEls) ksClear(k); });
 
     /* ============================================================
        HUD data bridge — reads the REAL game state that the native
@@ -4602,15 +4607,6 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     })();
 
 
-    // Apply & Reload — writes current perf options then reloads so the engine
-    // Fullbright is the only engine graphics option we still touch; it's applied
-    // via applyFullbrightToEngine() when toggled. A reload makes it take effect
-    // immediately since the engine re-reads options at startup.
-    (function () {
-      // "Open Video Settings" — the overlay can't push the Java video screen
-      // open directly, so we close the Mod Menu and tell the user where it is
-      // (Options ▸ Video Settings). Fullbright still applies live on reload.
-    })();
 
     /* ---------- Themes tab (select + custom title) ---------- */
     function activeTitle() {
