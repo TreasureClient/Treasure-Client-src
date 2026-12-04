@@ -719,6 +719,9 @@ public class GameSettings {
 
 					if ("gamma".equals(s1)) {
 						this.gammaSetting = this.parseFloat(s2);
+						// Treasure Client: old Fullbright saved 1000 here (the slider goes up to 1); its switch
+						// now works without touching this, so put a left-over value back to the slider's top
+						if (this.gammaSetting > 1.0F) this.gammaSetting = 1.0F;
 					}
 
 					if ("saturation".equals(s1)) {
