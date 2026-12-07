@@ -41,6 +41,9 @@ public class EaglerProfile {
 	public static int presetCapeId;
 	public static int customCapeId;
 
+	/** Treasure Client: which Profiles entry this saved profile belongs to (-1 = not known yet). */
+	public static int tcProfileId = -1;
+
 	public static boolean isServerSkinOverride = false;
 	public static int overridePresetSkinId = -1;
 	public static final ResourceLocation overrideCustomSkinTexture = new ResourceLocation("eagler:skins/custom/tex_server_override");
@@ -343,6 +346,7 @@ public class EaglerProfile {
 			return;
 		}
 
+		tcProfileId = profile.hasKey("tcProfile", 99) ? profile.getInteger("tcProfile") : -1; // Treasure Client
 		presetSkinId = profile.getInteger("presetSkin");
 		customSkinId = profile.getInteger("customSkin");
 
@@ -421,6 +425,7 @@ public class EaglerProfile {
 		profile.setInteger("presetCape", presetCapeId);
 		profile.setInteger("customCape", customCapeId);
 		profile.setString("username", username);
+		if (tcProfileId > 0) profile.setInteger("tcProfile", tcProfileId); // Treasure Client: the Profiles entry it belongs to
 		NBTTagList skinsList = new NBTTagList();
 		for(int i = 0, l = customSkins.size(); i < l; ++i) {
 			CustomSkin sk = customSkins.get(i);

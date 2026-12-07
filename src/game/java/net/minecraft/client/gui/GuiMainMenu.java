@@ -280,6 +280,11 @@ public class GuiMainMenu extends GuiScreen {
 
 	/** Runs a menu word the overlay clicked (same as pressing the matching button). */
 	private void tcDoAction(String code) {
+		if ("edit".equals(code)) { // 1.6: Edit Profile is one of the menu words (name, skin and cape of the profile in use)
+			this.mc.getSoundHandler().playSound(PositionedSoundRecord.getMasterRecord(SoundEvents.UI_BUTTON_CLICK, 1.0F));
+			this.mc.displayGuiScreen(new GuiScreenEditProfile(this));
+			return;
+		}
 		int id;
 		switch (code) {
 		case "sp": id = 1; break;

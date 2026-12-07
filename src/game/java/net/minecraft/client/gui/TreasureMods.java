@@ -894,7 +894,7 @@ public class TreasureMods {
 	/**
 	 * Zoom FOV multiplier — 1.0 = normal, smaller = more zoomed in. Read from the
 	 * overlay: tczoom = "1" while the zoom key is held, and the configured level
-	 * lives in the tcmods string as zoomLevel=NN (percent of FOV when zoomed).
+	 * lives in the tcmods string as zoomLevel=NN (Strength 10-80: 9/NN of the FOV is left).
 	 * Called every frame by EntityRenderer.getFOVModifier, so it's throttled.
 	 */
 	private static byte[] zoomParsedFrom;
@@ -919,9 +919,11 @@ public class TreasureMods {
 					for (int i = 0; i < parts.length; i++) {
 						if (parts[i].startsWith("zoomLevel=")) {
 							try {
+								// 1.6: Strength, higher = closer (it used to be the percent of the view left, so a
+								// bigger number zoomed less). 9/Strength of the view is left: 30 = 3.3x as before, 80 = ~9x.
 								int pct = Integer.parseInt(parts[i].substring(10));
-								if (pct < 10) pct = 10; if (pct > 90) pct = 90;
-								zoomLevelCache = pct / 100.0f;
+								if (pct < 10) pct = 10; if (pct > 80) pct = 80;
+								zoomLevelCache = 9.0f / pct;
 							} catch (Throwable t) {}
 						} else if (parts[i].startsWith("smoothZoom=")) {
 							smoothZoom = parts[i].substring(11).equals("1");

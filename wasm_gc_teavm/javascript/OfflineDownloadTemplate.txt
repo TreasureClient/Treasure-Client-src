@@ -2182,6 +2182,10 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
 #tc-root.tc15 #tc-title .t-who .t15-mono { display: block; margin-top: 6px; color: var(--t15-dim); }
 #tc-root.tc15 #tc-title .t-who .t15-link { color: var(--a-1); padding: 0; font: inherit; letter-spacing: inherit; text-transform: inherit; }
 #tc-root.tc15 #tc-title .t-who .t15-link:hover { text-decoration: underline; }
+#tc-root.tc15 #tc-title .t-tr { display: flex; align-items: center; gap: 18px; }
+#tc-root.tc15 #tc-title .t-profs { display: inline-flex; align-items: center; gap: 8px; padding: 7px 13px; border-radius: 999px; color: var(--t15-ink); background: rgba(12,12,14,.45); box-shadow: inset 0 0 0 1px rgba(255,255,255,.14); text-transform: uppercase; letter-spacing: .08em; transition: background .2s, box-shadow .2s, color .2s; }
+#tc-root.tc15 #tc-title .t-profs svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.6; }
+#tc-root.tc15 #tc-title .t-profs:hover { color: var(--a-1); box-shadow: inset 0 0 0 1px var(--a-1); background: rgba(12,12,14,.6); }
 /* coming in, and going out after a click */
 #tc-root.tc15 #tc-title.enter .t-item { animation: t15up .55s var(--t15-ease) both; animation-delay: calc(60ms + var(--i) * 60ms); }
 #tc-root.tc15 #tc-title.enter .t-top, #tc-root.tc15 #tc-title.enter .t-bottom { animation: t15fade .6s ease both .1s; }
@@ -3793,18 +3797,20 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           ['set', 'Options', 'Video \u00B7 controls \u00B7 sound'],
           ['tcs', 'Treasure', ''],
           ['mods', 'Mods', 'Every mod we ported'],
-          ['cos', 'Cosmetics', 'Capes \u00B7 auras \u00B7 hats \u00B7 boots']
+          ['cos', 'Cosmetics', 'Capes \u00B7 auras \u00B7 hats \u00B7 boots'],
+          ['edit', 'Edit Profile', 'Name \u00B7 skin \u00B7 cape']
         ];
         var tt = document.createElement('div'); tt.id = 'tc-title';
         tt.innerHTML =
           '<div class="t-shade"></div>' +
           '<div class="t-top"><div class="t-brand"><img class="tc-logo-chest" alt="" draggable="false"><span class="t-bname">Treasure Client</span></div>' +
-          '<div class="t15-mono t-ver" style="color:var(--t15-dim)"></div></div>' +
+          '<div class="t-tr"><span class="t15-mono t-ver" style="color:var(--t15-dim)"></span>' +
+          '<button class="t15-link t15-mono t-profs" data-act="prof" title="Switch, add or remove profiles"><svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="5" r="3"/><path d="M2 15c0-3.3 2.7-5.5 6-5.5s6 2.2 6 5.5"/></svg>Profiles</button></div></div>' +
           '<ul class="t-menu">' + ITEMS.map(function (it, i) {
             return '<li class="t-item" data-act="' + it[0] + '" style="--i:' + i + '"><span class="t-bar"></span><span class="t-n t15-mono">0' + (i + 1) + '</span>' +
               '<span class="t15-word">' + it[1] + '</span><span class="t-hint t15-mono">' + it[2] + '</span></li>';
           }).join('') + '</ul>' +
-          '<div class="t-who"><b class="t-name">Player</b><span class="t15-mono"><span class="t-prof"></span><button class="t15-link" data-act="prof">Change</button></span></div>' +
+          '<div class="t-who"><b class="t-name">Player</b><span class="t15-mono t-prof"></span></div>' +
           '<div class="t-bottom t15-mono"><div><button class="t15-link t-rejoin" data-act="rejoin"></button></div>' +
           '<div><button class="t15-link" data-act="lang">Language</button><span class="t-sep">/</span><button class="t15-link" data-act="about">About</button>' +
           '<span class="t-sep">/</span><button class="t15-link" data-act="new">What\'s new</button></div></div>';
@@ -3867,7 +3873,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             var rj = tt.querySelector('.t-rejoin');
             rj.innerHTML = f[1] ? 'Rejoin <b>' + esc(f[1]) + '</b> &rarr;' : '';
             rj.style.display = f[1] ? '' : 'none';
-            tt.querySelector('.t-prof').textContent = f[2] ? 'Profile: ' + f[2] + ' \u00B7 ' : '';
+            tt.querySelector('.t-prof').textContent = f[2] ? 'Profile: ' + f[2] : '';
             tt.querySelector('.t-ver').textContent = f[3] || '';
             tt.__demo = f[4] === '1';
             items[0].querySelector('.t15-word').textContent = tt.__demo ? 'Play Demo' : 'Singleplayer';
