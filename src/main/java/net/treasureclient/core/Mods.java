@@ -114,7 +114,7 @@ public final class Mods {
         add("lowFire", "Low Fire", "Shorter fire overlay so it blocks less of your view", "render",
             new Slider("lowFireH", "Height", 0, 100, 5, 40, "%"));
         add("zoom", "Zoom", "Hold a key to zoom in", "render",
-            new Slider("zoomLevel", "Zoom field of view", 10, 60, 5, 30, "°"),
+            new Slider("zoomLevel", "Strength", 10, 80, 5, 30, ""),
             new Toggle("smoothZoom", "Smooth zoom", false));
         add("boOn", "Block Outline", "Colour and thickness of the box around the block you're looking at", "render",
             colors("boColor", "Colour", "black", "black", 0x000000, "white", 0xFFFFFF, "red", 0xFF4A4A, "orange", 0xFF8A3C,

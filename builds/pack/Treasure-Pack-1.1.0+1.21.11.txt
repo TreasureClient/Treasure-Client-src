@@ -1,9 +1,9 @@
-Treasure Pack 1.0.0 for Minecraft 1.21.11 (Fabric Loader 0.20.1)
+Treasure Pack 1.1.0 for Minecraft 1.21.11 (Fabric Loader 0.20.1)
 
-Performance (34):
+Performance (32):
   async-pack-scan                  0.2.14                                   beta
   asynclogger                      2.2.3+1.21.11-fabric                     release
-  badoptimizations                 2.4.1                                    release
+  badoptimizations                 3.0.1                                    release
   better-block-entities            1.3.4+mc1.21.11                          release
   c2me-fabric                      0.3.6.0.0                                release
   clumps                           29.0.0.1                                 release
@@ -31,15 +31,12 @@ Performance (34):
   serverpingerfixer                1.0.6                                    release
   sodium                           mc1.21.11-0.8.14-fabric                  release
   sodium-extra                     mc1.21.11-0.9.5+fabric                   release
-  spark                            1.10.170-fabric                          release
   structure-layout-optimizer       1.1.5+1.21.11-fabric                     release
-  vmp-fabric                       0.2.0+beta.7.227+1.21.11                 alpha
   zfastnoise                       1.1.2+1.21.11                            release
 
-Quality of life (13):
+Quality of life (12):
   appleskin                        3.0.8+mc1.21.11                          release
   betterf3                         17.0.0                                   release
-  bobby                            5.2.11.1+mc1.21.11                       release
   chat-heads                       1.3.3                                    release
   controlling                      29.0.1                                   release
   cubes-without-borders            5.0.0+1.21.11.fabric                     release
@@ -51,23 +48,12 @@ Quality of life (13):
   searchables                      1.0.4                                    release
   shulkerboxtooltip                5.2.16+1.21.11-fabric                    release
 
-Optional extras (11):
-  3dskinlayers                     1.11.4                                   release
-  continuity                       3.0.1-beta.1+1.21.11                     release
-  distanthorizons                  3.3.3-1.21.11                            release
-  entity-model-features            3.3.12-fabric-1.21.11                    release
-  entitytexturefeatures            7.2.7-fabric-1.21.11                     release
-  iris                             1.10.8+1.21.11-fabric                    release
-  jade                             21.1.6+fabric                            release
-  lambdynamiclights                4.9.1+1.21.11                            release
-  not-enough-animations            1.12.7                                   release
-  xaeros-minimap                   fabric-1.21.11-26.6.2                    release
-  xaeros-world-map                 fabric-1.21.11-1.47.2                    release
+Optional extras (0):
 
 Libraries (9):
   cloth-config                     21.11.153+fabric                         release  [needed by moreculling]
-  fabric-api                       0.141.6+1.21.11                          release  [needed by entityculling]
-  fabric-language-kotlin           1.14.2+kotlin.2.4.21                     release  [needed by particle-core]
+  fabric-api                       0.141.7+1.21.11                          release  [needed by entityculling]
+  fabric-language-kotlin           1.14.4+kotlin.2.5.0                      release  [needed by particle-core]
   forge-config-api-port            21.11.1                                  release  [needed by rrls]
   fzzy-config                      0.7.7+1.21.11                            release  [needed by particle-core]
   libjf                            3.19.12                                  release  [needed by async-pack-scan]
@@ -77,4 +63,8 @@ Libraries (9):
 
 Every mod in the list has a build for this version.
 
-No problems found (jars not checked).
+Notes:
+  c2me-fabric: its optional part c2me-opts-natives-math is skipped (needs java >=22)
+  zfastnoise: its optional part zfastnoise-ocl is skipped (needs java >=25)
+
+Checked: every mod's own rules are met.

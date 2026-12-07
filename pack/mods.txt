@@ -1,5 +1,5 @@
 # Treasure Pack: one Modrinth project per line: <slug> <group>
-# groups: perf = performance, qol = quality of life, opt = optional extra (off unless ticked when installing)
+# groups: perf = performance, qol = quality of life, opt = optional extra (most launchers install these too!)
 # Libraries the mods need are added by tools/build_pack.py on its own.
 
 # ---- performance
@@ -19,7 +19,6 @@ c2me-fabric perf
 scalablelux perf
 zfastnoise perf
 structure-layout-optimizer perf
-vmp-fabric perf
 krypton perf
 packet-fixer perf
 fast-ip-ping perf
@@ -36,7 +35,6 @@ resourcepackcached perf
 ixeris perf
 rsls perf
 asynclogger perf
-spark perf
 
 # ---- quality of life
 appleskin qol
@@ -48,20 +46,17 @@ chat-heads qol
 no-chat-reports qol
 betterf3 qol
 cubes-without-borders qol
-bobby qol
 reeses-sodium-options qol
 debugify qol
 notenoughcrashes qol
 
-# ---- optional extras
-iris opt
-distanthorizons opt
-xaeros-minimap opt
-xaeros-world-map opt
-lambdynamiclights opt
-entity-model-features opt
-entitytexturefeatures opt
-continuity opt
-3dskinlayers opt
-not-enough-animations opt
-jade opt
+# ---- left out on purpose (1.6: the pack is about speed)
+# These cost FPS or memory, so they're not in the pack any more. Most launchers also installed the
+# "optional extras" without asking, which is why the pack gave little or no boost:
+#   iris, distanthorizons, entity-model-features, entitytexturefeatures, continuity, 3dskinlayers,
+#   not-enough-animations, lambdynamiclights, xaeros-minimap, xaeros-world-map, jade,
+#   bobby (keeps extra chunks), spark (a profiler, not a speed-up), vmp-fabric (helps big servers only, alpha build).
+# Looked at and not added: asyncparticles (always beta, needs BadOptimizations changed), gnetum (would slow
+# Treasure Client's own HUD updates like Keystrokes), nvidium (NVIDIA only, beta), moonrise-opt (clashes with
+# c2me and scalablelux), obe (same job as better-block-entities), cull-leaves (moreculling does it),
+# entity-view-distance (hides far mobs: lower quality), smooth-boot (unofficial fork, no source, beta).

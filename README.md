@@ -10,11 +10,11 @@ Ready-made jars are in [`builds/`](builds). Pick the one for your Minecraft vers
 
 | Minecraft | Jar |
 |---|---|
-| 1.21.11 | `treasure-client-1.5.0+1.21.11.jar` |
-| 26.1 | `treasure-client-1.5.0+26.1.jar` |
-| 26.1.2 | `treasure-client-1.5.0+26.1.2.jar` |
-| 26.2 | `treasure-client-1.5.0+26.2.jar` |
-| 26.3 | `treasure-client-1.5.0+26.3.jar` |
+| 1.21.11 | `treasure-client-1.5.1+1.21.11.jar` |
+| 26.1 | `treasure-client-1.5.1+26.1.jar` |
+| 26.1.2 | `treasure-client-1.5.1+26.1.2.jar` |
+| 26.2 | `treasure-client-1.5.1+26.2.jar` |
+| 26.3 | `treasure-client-1.5.1+26.3.jar` |
 
 These builds are a beta and haven't been tested much yet.
 

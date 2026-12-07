@@ -20,8 +20,8 @@ import hashlib, io, json, os, re, shutil, sys, tempfile, time, urllib.parse, url
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSIONS = ["1.21.11", "26.1", "26.1.2", "26.2", "26.3"]
-PACK_VERSION = "1.0.0"
-TC_VERSION = "1.5.0"
+PACK_VERSION = "1.1.0"
+TC_VERSION = "1.5.1"
 UA = "treasure-pack-builder/1.0"
 API = "https://api.modrinth.com/v2"
 OUT = os.path.join(ROOT, "builds", "pack")
