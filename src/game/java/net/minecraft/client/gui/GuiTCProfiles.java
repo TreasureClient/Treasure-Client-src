@@ -64,7 +64,12 @@ public class GuiTCProfiles extends GuiScreen {
 		int cx = this.width / 2;
 		int acc = TreasureButtons.accent();
 		this.drawCenteredString(this.fontRendererObj, "Profiles", cx, 14, acc);
-		this.drawCenteredString(this.fontRendererObj, "Each profile has its own name, skin, cape and mods", cx, 27, 0xFFB8A888);
+		if (TCProfiles.saveFailed()) {
+			// 1.6: this used to fail silently (and could leave two identical profiles after a reload)
+			this.drawCenteredString(this.fontRendererObj, "Couldn't save your profiles: this browser's storage is full", cx, 27, 0xFFFF6B5B);
+		} else {
+			this.drawCenteredString(this.fontRendererObj, "Each profile has its own name, skin, cape and mods", cx, 27, 0xFFB8A888);
+		}
 
 		List<TCProfiles.Profile> list = TCProfiles.list();
 		int x = cx - CARD_W / 2;

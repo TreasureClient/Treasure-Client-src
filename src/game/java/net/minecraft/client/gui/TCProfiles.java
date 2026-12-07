@@ -121,12 +121,29 @@ public final class TCProfiles {
 		return null;
 	}
 
-	/** At startup, right after EaglerProfile.read(). The current account becomes profile 1. */
+	/**
+	 * At startup, right after EaglerProfile.read(). The current account becomes profile 1.
+	 *
+	 * 1.6: storage "p" now says which profile it belongs to ("tcProfile"). Before, "p" was always copied
+	 * into whichever profile the list said was in use. When the two disagreed (two tabs of Treasure Client
+	 * open, or the browser refusing to save the list because its storage was full) another profile was
+	 * overwritten with this one, and you ended up with two identical profiles.
+	 */
 	public static void init() {
 		try {
 			load();
 			byte[] cur = EaglerProfile.write();
-			Profile a = get(active);
+			int owner = EaglerProfile.tcProfileId;
+			Profile a = owner > 0 ? get(owner) : null;
+			if (a == null && owner > 0 && cur != null) {
+				// "p" belongs to a profile the saved list lost (the list couldn't be saved): bring it back
+				a = new Profile(owner, cur);
+				list.add(a);
+				nextId = Math.max(nextId, owner + 1);
+			}
+			if (a == null) {
+				a = get(active); // an older save that doesn't say whose it is
+			}
 			if (a == null && !list.isEmpty()) {
 				a = list.get(0);
 			}
@@ -134,9 +151,14 @@ public final class TCProfiles {
 				a = new Profile(nextId++, cur);
 				list.add(a);
 			} else if (cur != null) {
-				a.setData(cur); // storage "p" is the truth for the active profile
+				a.setData(cur); // storage "p" is the truth for its own profile
 			}
 			active = a.id;
+			if (EaglerProfile.tcProfileId != active) {
+				EaglerProfile.tcProfileId = active;
+				EaglerProfile.save(); // stamp "p" with its profile (onSaved ignores this: not ready yet)
+				a.setData(EaglerProfile.write());
+			}
 			ready = true;
 			persist();
 			publish();
@@ -144,17 +166,30 @@ public final class TCProfiles {
 		}
 	}
 
+	/** The profile the game's current name and skin belong to. */
+	private static Profile owner() {
+		Profile a = EaglerProfile.tcProfileId > 0 ? get(EaglerProfile.tcProfileId) : null;
+		return a != null ? a : get(active);
+	}
+
 	/** EaglerProfile.save() (Edit Profile screen): keep the active profile's copy up to date. */
 	public static void onSaved(byte[] b) {
 		if (!ready || switching || b == null) {
 			return;
 		}
-		Profile a = get(active);
+		Profile a = owner();
 		if (a != null) {
 			a.setData(b);
 			persist();
 		}
 	}
+
+	/** True when the browser refused to save the profile list the last time (its storage is full). */
+	public static boolean saveFailed() {
+		return saveFailed;
+	}
+
+	private static boolean saveFailed = false;
 
 	public static void switchTo(int id) {
 		if (!ready || id == active) {
@@ -164,7 +199,7 @@ public final class TCProfiles {
 		if (t == null) {
 			return;
 		}
-		Profile a = get(active);
+		Profile a = owner();
 		if (a != null) {
 			byte[] cur = EaglerProfile.write();
 			if (cur != null) {
@@ -174,6 +209,7 @@ public final class TCProfiles {
 		switching = true;
 		try {
 			EaglerProfile.read(t.data);
+			EaglerProfile.tcProfileId = id; // "p" now belongs to this profile
 			EaglerProfile.setName(EaglerProfile.getName()); // refresh the session's name
 			EaglerProfile.save();
 		} finally {
@@ -328,7 +364,11 @@ public final class TCProfiles {
 			c.setTag("list", l);
 			EaglerOutputStream bao = new EaglerOutputStream();
 			CompressedStreamTools.writeCompressed(c, bao);
-			EagRuntime.setStorage(STORE, bao.toByteArray());
+			byte[] out = bao.toByteArray();
+			EagRuntime.setStorage(STORE, out);
+			// the browser doesn't say when its storage is full, it just keeps the old copy: check it took
+			byte[] back = EagRuntime.getStorage(STORE);
+			saveFailed = back == null || back.length != out.length;
 		} catch (Throwable t) {
 		}
 	}

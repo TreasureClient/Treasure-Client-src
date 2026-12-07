@@ -44,11 +44,14 @@ public final class TCPlayerPreview {
 		ResourceLocation skin = EaglerProfile.getActiveSkinResourceLocation();
 		ResourceLocation cape = EaglerProfile.getActiveCapeResourceLocation();
 		boolean isAlex = skinModel == SkinModel.ALEX;
-		if (skinModel != SkinModel.STEVE && !isAlex) {
-			// zombie and the special high-poly skins: use Eaglercraft's own preview (fixed size)
-			SkinPreviewRenderer.renderPreview(cx, feetY + 5, mouseX, mouseY, skinModel);
+		if (skinModel != null && skinModel.highPoly != null && Minecraft.getMinecraft().gameSettings.enableFNAWSkins) {
+			// the special 3D skins (Long Arms, Baby Charles...): Eaglercraft's own preview, which loads their mesh and picture
+			SkinPreviewRenderer.renderPreview(cx, feetY + 5, mouseX, mouseY, false, skinModel, skin, null);
 			return;
 		}
+		// Everything else is drawn as a normal player with its own picture: Herobrine and Zombie, and the
+		// special skins' flat pictures when 3D skins are off. (1.6: these used to go to Eaglercraft's preview
+		// without their picture loaded, so they showed up white with a small black part.)
 		if (steve == null) {
 			steve = new ModelPlayer(0.0f, false);
 			steve.isChild = false;
