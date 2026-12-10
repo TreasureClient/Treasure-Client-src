@@ -2,7 +2,7 @@
 
 Treasure Client (TC) is a Minecraft client made by the TreasureClient org (owner: GitHub `theA1guy123`).
 It comes in several editions that share one look, one mod list and one set of settings. **This same file is on
-every branch of `TreasureClient/Treasure-Client-src`** (WASM, JS, Fabric, Rust, Launcher). When you change it,
+every branch of `TreasureClient/Treasure-Client-src`** (WASM, JS, Fabric, Rust, Launcher, Plugin). When you change it,
 change it on all of them so they stay identical.
 
 If you have Claude Code memory for this project (`MEMORY.md`), check it before porting or redoing anything: it
@@ -27,6 +27,7 @@ has the history of each feature, what was tried, and what the owner has already 
 | Fabric mod | `Fabric` | `~/Treasure-Client-Mod` | TC as a Fabric mod for real Minecraft Java 1.21.11, 26.1, 26.1.2, 26.2, 26.3, plus the Treasure Pack modpacks. |
 | Rust | `Rust` | `~/Treasure-Client-Rust` | Browser beta built on Torch (Rust/Bevy, AGPL-3.0) with a 1.12 protocol translator. |
 | Launcher | `Launcher` | `~/Treasure-Launcher` | Treasure Launcher: Rust + Tauri 2 desktop launcher (Linux, Windows, macOS). |
+| Server plugin | `Plugin` | `~/Treasure-Client-Plugin` | Paper 1.21.11 plugin (needs PacketEvents): sends Treasure Client players the real modern blocks behind ViaBackwards. |
 | Website | `main` of `TreasureClient/treasureclient.github.io` | `~/treasureclient.github.io` | https://treasureclient.github.io: play pages, downloads, changelog. Releases live in this repo. |
 
 Other folders on the build machine:
@@ -213,6 +214,18 @@ JS repo first, then WASM, then copy the `.teadbg`. The in-game version label is 
 - Sign-in: Microsoft device-code flow; the client ID comes from the `TREASURE_MS_CLIENT_ID` repo variable (or
   `core/src/auth.rs`) once Mojang approves the app. Tokens are redacted from logs and never leave the launcher.
   No offline/cracked accounts.
+
+---
+
+## Server plugin (Plugin branch)
+
+- Paper 1.21.11 plugin, Gradle 8.14 + Java 21: `./gradlew build`, jar in `build/libs/`. PacketEvents 2.15+ is a
+  required separate plugin (compileOnly, never bundled). Written from scratch: never copy TuffX+ code.
+- Protocol (README.md): the client says hello on `treasure:hello` with the block names it can draw; the server sends
+  palette + chunk runs + single blocks on `treasure:blocks` right after each chunk / block change packet. Client side:
+  `TreasureBlocksClient.java` (WASM + JS), which places blocks through `TuffViaBlocks.placeState`.
+- Covers y 0..255 and only blocks the client has models for. Below y=0 and modern mobs need client work first.
+- Downloads go in GitHub releases tagged `plugin-v<x>` (only when the owner asks; delete them when asked).
 
 ---
 
