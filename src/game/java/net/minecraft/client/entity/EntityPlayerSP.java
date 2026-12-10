@@ -404,6 +404,10 @@ public class EntityPlayerSP extends AbstractClientPlayer {
 			if (tcCmd.equalsIgnoreCase(".viablocks")) {
 				this.mc.ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.text.TextComponentString(
 						net.minecraft.client.network.TuffViaBlocks.status()));
+				String tcb = net.minecraft.client.network.TreasureBlocksClient.status();
+				if (tcb != null) {
+					this.mc.ingameGUI.getChatGUI().printChatMessage(new net.minecraft.util.text.TextComponentString(tcb));
+				}
 				return;
 			}
 		}

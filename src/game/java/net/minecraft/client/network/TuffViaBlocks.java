@@ -195,7 +195,20 @@ public final class TuffViaBlocks {
 		if (id == 0) {
 			return; // "clear": the server's own block update already restored it
 		}
-		int y = unpackY(loc);
+		IBlockState state = stateForPalette(id);
+		if (state == null) {
+			statUnknown++;
+			return;
+		}
+		placeState(unpackX(loc), unpackY(loc), unpackZ(loc), state);
+	}
+
+	/**
+	 * Shows a modern block at a position (shared by TuffX+ and Treasure Client's own plugin,
+	 * {@link TreasureBlocksClient}). Waits for the chunk if it hasn't arrived yet. Callers
+	 * call {@link #flushDirty(Minecraft)} once after a batch.
+	 */
+	static void placeState(int x, int y, int z, IBlockState state) {
 		if (y < 0 || y > 255) {
 			return; // outside the 1.12 world
 		}
@@ -203,8 +216,7 @@ public final class TuffViaBlocks {
 		if (mc == null || mc.world == null) {
 			return;
 		}
-		int x = unpackX(loc);
-		int z = unpackZ(loc);
+		long loc = pack(x, y, z);
 		Chunk chunk = mc.world.getChunkFromChunkCoords(x >> 4, z >> 4);
 		if (chunk == null || chunk.isEmpty()) {
 			// chunk hasn't arrived yet: keep it until it does
@@ -217,14 +229,13 @@ public final class TuffViaBlocks {
 				list = new ArrayList<long[]>();
 				pending.put(key, list);
 			}
-			list.add(new long[] { loc, id });
+			list.add(new long[] { loc, Block.getStateId(state) });
 			return;
 		}
-		apply(mc, x, y, z, id);
+		apply(mc, x, y, z, state);
 	}
 
-	private static void apply(Minecraft mc, int x, int y, int z, int id) {
-		IBlockState state = stateForPalette(id);
+	private static void apply(Minecraft mc, int x, int y, int z, IBlockState state) {
 		if (state == null) {
 			statUnknown++;
 			return;
@@ -280,7 +291,7 @@ public final class TuffViaBlocks {
 	}
 
 	/** Asks for one redraw covering every fast-path block since the last flush. */
-	private static void flushDirty(Minecraft mc) {
+	static void flushDirty(Minecraft mc) {
 		if (!dirty) {
 			return;
 		}
@@ -309,7 +320,7 @@ public final class TuffViaBlocks {
 		}
 		for (int i = 0, n = list.size(); i < n; i++) {
 			long[] e = list.get(i);
-			apply(mc, unpackX(e[0]), unpackY(e[0]), unpackZ(e[0]), (int) e[1]);
+			apply(mc, unpackX(e[0]), unpackY(e[0]), unpackZ(e[0]), Block.getStateById((int) e[1]));
 		}
 		flushDirty(mc);
 	}
@@ -361,7 +372,7 @@ public final class TuffViaBlocks {
 	}
 
 	/** "minecraft:polished_basalt[axis=x]" -> our registered block, or null. */
-	private static IBlockState resolve(String s) {
+	static IBlockState resolve(String s) {
 		try {
 			int br = s.indexOf('[');
 			String name = (br >= 0) ? s.substring(0, br) : s;
@@ -393,6 +404,20 @@ public final class TuffViaBlocks {
 				}
 				if (props.contains("open=true")) {
 					st = st.withProperty(BlockTrapDoor.OPEN, Boolean.TRUE);
+				}
+			} else if (b instanceof net.minecraft.block.BlockStairs) {
+				// the corner shape is worked out from the neighbours; only facing and half are sent
+				if (props.contains("facing=south")) {
+					st = st.withProperty(net.minecraft.block.BlockStairs.FACING, EnumFacing.SOUTH);
+				} else if (props.contains("facing=east")) {
+					st = st.withProperty(net.minecraft.block.BlockStairs.FACING, EnumFacing.EAST);
+				} else if (props.contains("facing=west")) {
+					st = st.withProperty(net.minecraft.block.BlockStairs.FACING, EnumFacing.WEST);
+				} else if (props.contains("facing=north")) {
+					st = st.withProperty(net.minecraft.block.BlockStairs.FACING, EnumFacing.NORTH);
+				}
+				if (props.contains("half=top")) {
+					st = st.withProperty(net.minecraft.block.BlockStairs.HALF, net.minecraft.block.BlockStairs.EnumHalf.TOP);
 				}
 			} else if (b instanceof BlockSlab) {
 				for (int i = 0; i < ViaBlocks.SLAB_HALF.length; i++) {
@@ -433,6 +458,11 @@ public final class TuffViaBlocks {
 
 	private static long chunkKey(int cx, int cz) {
 		return ((long) cx << 32) | (cz & 0xFFFFFFFFL);
+	}
+
+	/** The reverse of the unpack functions below. */
+	static long pack(int x, int y, int z) {
+		return ((long) (x & 0x3FFFFFF) << 38) | ((long) (z & 0x3FFFFFF) << 12) | (long) (y & 0xFFF);
 	}
 
 	/** Position packing matches TuffXPlus CustomBlockListener.packLocation. */

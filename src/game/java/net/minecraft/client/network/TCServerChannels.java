@@ -27,7 +27,9 @@ public final class TCServerChannels {
 	/** True when this server sends the real modern blocks itself (TuffX+ or Treasure Client's plugin). */
 	public static boolean hasModernBlocksPlugin() {
 		return channels.contains(TuffViaBlocks.HANDSHAKE_CHANNEL) || channels.contains(TreasureViaHandshake.CHANNEL)
-				|| channels.contains(TuffViaBlocks.DATA_CHANNEL) || TreasureViaHandshake.serverSupports;
+				|| channels.contains(TuffViaBlocks.DATA_CHANNEL) || TreasureViaHandshake.serverSupports
+				|| channels.contains(TreasureBlocksClient.DATA_CHANNEL) || channels.contains(TreasureBlocksClient.HELLO_CHANNEL)
+				|| TreasureBlocksClient.isReady();
 	}
 
 	/** Called on JoinGame: a new connection, so forget the old server's channels. */
@@ -35,6 +37,7 @@ public final class TCServerChannels {
 		channels.clear();
 		TuffViaBlocks.reset();
 		ViaEntitiesClient.reset();
+		TreasureBlocksClient.reset();
 	}
 
 	/**
@@ -65,6 +68,11 @@ public final class TCServerChannels {
 					ViaEntitiesClient.sendHandshake(nm);
 				} else if (name.equals(TreasureViaHandshake.CHANNEL)) {
 					TreasureViaHandshake.sendHandshake(nm);
+				} else if ((name.equals(TreasureBlocksClient.HELLO_CHANNEL) || name.equals(TreasureBlocksClient.DATA_CHANNEL))
+						&& !channels.contains(name.equals(TreasureBlocksClient.HELLO_CHANNEL)
+								? TreasureBlocksClient.DATA_CHANNEL : TreasureBlocksClient.HELLO_CHANNEL)) {
+					// a Paper server lists the channel it listens on (hello); say hello once per listing
+					TreasureBlocksClient.sendHello(nm);
 				}
 			}
 		} catch (Throwable t) {
