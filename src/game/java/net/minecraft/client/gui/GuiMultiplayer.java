@@ -52,6 +52,17 @@ public class GuiMultiplayer extends GuiTCList {
 
 	public void updateScreen() {
 		super.updateScreen();
+		// The old list rows marked each server as "being pinged" when they were drawn; this screen
+		// doesn't use those rows, so do it here, or every server stays on "Pinging..." forever.
+		for (int i = 0, n = count(); i < n; i++) {
+			ServerData s = server(i);
+			if (!s.pinged) {
+				s.pinged = true;
+				s.pingToServer = -2L;
+				s.serverMOTD = "";
+				s.populationInfo = "";
+			}
+		}
 		this.savedServerList.updateServerPing();
 	}
 
