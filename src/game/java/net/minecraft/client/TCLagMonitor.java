@@ -575,6 +575,15 @@ public class TCLagMonitor {
 			clearParts();
 			return;
 		}
+		// FPS Reducer (idle) and Dynamic FPS (window not focused) slow frames on purpose: same test as
+		// Minecraft.updateDisplay, so .lag can say so instead of it looking like lag
+		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && !net.lax1dude.eaglercraft.Display.isActive()) {
+			slowReason = SLOW_BACKGROUND;
+		} else if (net.minecraft.client.gui.TreasureMods.fpsReducerIdle()) {
+			slowReason = SLOW_IDLE;
+		} else {
+			slowReason = 0;
+		}
 		// entities were timed including the block entities and name tags inside them
 		cur[ENTITIES] = Math.max(0L, cur[ENTITIES] - cur[BLOCK_ENTS] - cur[NAME_TAGS]);
 		long timed = 0L;
@@ -688,8 +697,11 @@ public class TCLagMonitor {
 			if (ringCount < RING) ringCount++;
 		}
 		addSecond(now, total, logicNs, drawNs);
-		TCFramePacer.frame(now, total);
-		TCSteadyFps.frame(now, total);
+		if (slowReason == 0) {
+			// a frame slowed on purpose isn't a sign of too much work: pacing mustn't shed work for it
+			TCFramePacer.frame(now, total);
+			TCSteadyFps.frame(now, total);
+		}
 		addMoving(tcMc, total, logicNs, drawNs);
 		clearParts();
 	}
@@ -702,10 +714,13 @@ public class TCLagMonitor {
 	// ---- slow seconds: FPS dips made of many medium frames (none over the 60 ms spike limit) ----
 	// A second at 30 fps is 30 frames of 33 ms: no single spike, so the spike list never showed it.
 	// Each second is summed; a second under 50 fps is kept with where its time went.
-	private static final int SS_N = 17, SS_KEEP = 6;
+	private static final int SS_N = 18, SS_KEEP = 6;
 	// frames, ms, worst frame ms, logic, drawing, browser, terrain, builds, uploads, visibility,
 	// entities (with block entities and name tags), HUD, chunk packets, other packets, entity updates,
-	// chunks built, second of the session  (times in microseconds)
+	// chunks built, second of the session, slowed on purpose (SLOW_*)  (times in microseconds)
+	/** Why this frame was slowed on purpose: 0 = it wasn't, else a SLOW_* bit. */
+	private static final int SLOW_IDLE = 1, SLOW_BACKGROUND = 2;
+	private static int slowReason;
 	private static final long[] ssCur = new long[SS_N];
 	private static final long[][] ssRing = new long[SS_KEEP][SS_N];
 	private static int ssPos, ssCount;
@@ -715,7 +730,9 @@ public class TCLagMonitor {
 		long sec = (now - start) / 1000L;
 		if (sec != ssSecond) {
 			long f = ssCur[0];
-			if (ssSecond >= 0L && f >= 5L && f < 50L && ssCur[1] >= 700L) {
+			// any second under 50 fps, down to a single frame: at 1-4 fps a second has only 1-4
+			// frames, and needing 5 left the worst drops (1 fps) out of .lag completely
+			if (ssSecond >= 0L && f >= 1L && f < 50L && ssCur[1] >= 700L) {
 				long[] r = ssRing[ssPos];
 				System.arraycopy(ssCur, 0, r, 0, SS_N);
 				r[16] = ssSecond;
@@ -742,6 +759,14 @@ public class TCLagMonitor {
 		c[13] += (lcur[L_ENTITY_PKTS] + lcur[L_OTHER_PKTS]) / 1000L;
 		c[14] += lcur[L_ENTITIES] / 1000L;
 		c[15] += buildJobs;
+		c[17] |= slowReason;
+	}
+
+	/** " (FPS Reducer: idle)" etc. when a slow second was slowed on purpose, else "". */
+	private static String slowTag(long reason) {
+		if ((reason & SLOW_IDLE) != 0) return " §e(FPS Reducer: idle)§7";
+		if ((reason & SLOW_BACKGROUND) != 0) return " §e(Dynamic FPS: window not focused)§7";
+		return "";
 	}
 
 	// ---- map chunk loads: where each SPacketChunkData's handling time goes ----
@@ -896,7 +921,7 @@ public class TCLagMonitor {
 			long[] r = ssRing[(ssPos - 1 - i + SS_KEEP * 2) % SS_KEEP];
 			long f = Math.max(1L, r[0]);
 			long sec = r[16];
-			say(mc, "§f " + (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) + " " + r[0] + " fps §7(worst "
+			say(mc, "§f " + (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) + " " + r[0] + " fps" + slowTag(r[17]) + " §7(worst "
 					+ r[2] + "ms): logic §f" + ms1(r[3] / f) + "§7 [chunk pkts " + ms1(r[12] / f) + ", other pkts "
 					+ ms1(r[13] / f) + ", entity upd " + ms1(r[14] / f) + "] · terrain §f" + ms1(r[6] / f)
 					+ "§7 [builds " + ms1(r[7] / f) + ", uploads " + ms1(r[8] / f) + ", visibility " + ms1(r[9] / f)
@@ -1311,7 +1336,7 @@ public class TCLagMonitor {
 				sb.append(SS_SHORT[big]).append(' ').append(ms1(v[big] / f));
 			}
 			long sec = r[16];
-			say(mc, "§7Slow " + (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) + " §f" + r[0] + " fps§7: "
+			say(mc, "§7Slow " + (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60) + " §f" + r[0] + " fps" + slowTag(r[17]) + "§7: "
 					+ sb + " ms/frame");
 		}
 	}

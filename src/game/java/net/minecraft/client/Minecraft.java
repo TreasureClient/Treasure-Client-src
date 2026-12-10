@@ -1080,6 +1080,7 @@ public class Minecraft implements IThreadListener {
 			this.gameSettings.enableVsync = false;
 		}
 		net.lax1dude.eaglercraft.Mouse.tcPollMove(); // FPS Reducer: pointer movement counts as input
+		this.tcNoteHeldControls();
 		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && !Display.isActive()) {
 			// Treasure Client: Dynamic FPS, a low frame rate while another window is focused
 			Display.setVSync(false);
@@ -1118,6 +1119,29 @@ public class Minecraft implements IThreadListener {
 				}
 
 				this.resize(this.displayWidth, this.displayHeight);
+			}
+		}
+	}
+
+	/**
+	 * Treasure Client (FPS Reducer): a held control counts as playing. Holding a key or mouse
+	 * button sends no new input events, so mining with the button held (mouse still) or walking
+	 * with W held used to look idle after a minute and dropped the game to the idle frame rate.
+	 */
+	private void tcNoteHeldControls() {
+		if (!net.minecraft.client.gui.TreasureMods.fpsReducer()) {
+			return;
+		}
+		if (net.lax1dude.eaglercraft.Mouse.isButtonDown(0) || net.lax1dude.eaglercraft.Mouse.isButtonDown(1)
+				|| net.lax1dude.eaglercraft.Mouse.isButtonDown(2)) {
+			net.lax1dude.eaglercraft.Mouse.tcNoteInput();
+			return;
+		}
+		KeyBinding[] keys = this.gameSettings.keyBindings;
+		for (int i = 0; i < keys.length; i++) {
+			if (keys[i].isKeyDown()) {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput();
+				return;
 			}
 		}
 	}
