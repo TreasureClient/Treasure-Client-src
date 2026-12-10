@@ -1,0 +1,3 @@
+# Treasure Client plugin
+# Print extra messages in the console when something goes wrong.
+debug: false

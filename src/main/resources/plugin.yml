@@ -1,0 +1,17 @@
+name: TreasureClient
+version: '${version}'
+main: net.treasureclient.plugin.TreasurePlugin
+api-version: '1.21'
+depend: [packetevents]
+softdepend: [ViaVersion, ViaBackwards]
+description: Shows real modern blocks to Treasure Client players who join a 1.21 server through ViaVersion.
+website: https://treasureclient.github.io
+commands:
+  treasureclient:
+    description: Shows which players are on Treasure Client and how many modern blocks they got.
+    permission: treasureclient.admin
+    aliases: [tcplugin]
+permissions:
+  treasureclient.admin:
+    description: Use /treasureclient
+    default: op
