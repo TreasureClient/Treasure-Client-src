@@ -233,6 +233,10 @@ public class GuiOverlayDebug extends Gui {
 				String tcTall = net.minecraft.world.TCTallWorld.debugLine(); // Treasure Client: full-height status
 				if (tcTall != null) {
 					list.add(tcTall);
+					String tcTall2 = net.minecraft.world.TCTallWorld.debugLine2();
+					if (tcTall2 != null) {
+						list.add(tcTall2);
+					}
 				}
 			}
 

@@ -188,6 +188,12 @@ public class ChunkBuilderMeshingTask extends ChunkBuilderTask<ChunkBuildOutput> 
         if (!meshes.isEmpty()) {
             renderData.hasBlockGeometry = true;
         }
+        if (minY < 0 || minY >= 256) { // Treasure Client: F3 count for full-height sections
+            net.minecraft.world.TCTallWorld.statBuilt++;
+            if (!meshes.isEmpty()) {
+                net.minecraft.world.TCTallWorld.statMeshed++;
+            }
+        }
 
         encodeVisibilityData(occluder, renderData);
 

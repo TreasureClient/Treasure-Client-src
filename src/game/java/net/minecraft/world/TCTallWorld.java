@@ -33,6 +33,21 @@ public final class TCTallWorld {
 	/** Lowest and highest section number stored (shows if the server's numbering is off). */
 	public static int statMinSection = Integer.MAX_VALUE, statMaxSection = Integer.MIN_VALUE;
 	public static String lastError;
+	/** Blocks (not air) in the sections received: 1.12 blocks, modern blocks, modern names we couldn't draw. */
+	public static long statLegacyBlocks, statModernBlocks, statFallbackBlocks;
+	/** Renderer: extra-height sections it has, built, built with something to draw. */
+	public static int statRenderSections, statBuilt, statMeshed;
+	public static String lastFallback;
+
+	public static void resetStats() {
+		statReceived = statStored = statLight = statNotLoaded = statErrors = 0;
+		statMinSection = Integer.MAX_VALUE;
+		statMaxSection = Integer.MIN_VALUE;
+		lastError = null;
+		statLegacyBlocks = statModernBlocks = statFallbackBlocks = 0;
+		statBuilt = statMeshed = 0;
+		lastFallback = null;
+	}
 
 	/** How long a player waits at most for the extra heights before falling like in vanilla. */
 	private static final long WAIT_MS = 10_000L;
@@ -75,6 +90,18 @@ public final class TCTallWorld {
 				+ (statStored > 0 ? " (Y " + (statMinSection << 4) + " to " + ((statMaxSection << 4) + 15) + ")" : "")
 				+ ", " + statLight + " light, " + statNotLoaded + " for unloaded chunks, " + statErrors + " errors"
 				+ (lastError != null ? " [" + lastError + "]" : "") + ", " + (celeritas ? "Celeritas" : "vanilla");
+	}
+
+	/** Second F3 line: what the blocks were and what the renderer did with them. */
+	public static String debugLine2() {
+		if (!on) {
+			return null;
+		}
+		boolean celeritas = org.taumc.celeritas.impl.TreasureCeleritas.isActive();
+		return "Full height blocks: " + statLegacyBlocks + " 1.12, " + statModernBlocks + " modern, "
+				+ statFallbackBlocks + " unknown (drawn as stone)" + (lastFallback != null ? " [" + lastFallback + "]" : "")
+				+ (celeritas ? "; renderer: " + statRenderSections + " extra sections, " + statBuilt + " built, "
+						+ statMeshed + " with blocks" : "");
 	}
 
 	/** True for a Y the 1.12 chunk sections don't cover (below 0 or 256 and up). */

@@ -40,6 +40,7 @@ public class VintageRenderSectionManager extends RenderSectionManager {
     public static VintageRenderSectionManager create(ChunkVertexType vertexType, WorldClient world, int renderDistance, CommandList commandList) {
         // Treasure Client: sections -4..19 on a tall world (TCTallWorld)
         boolean tall = net.minecraft.world.TCTallWorld.on;
+        net.minecraft.world.TCTallWorld.statRenderSections = 0; // the new manager starts with none
         return new VintageRenderSectionManager(VintageRenderPassConfigurationBuilder.build(vertexType), world, renderDistance, commandList, tall ? net.minecraft.world.TCTallWorld.MIN_SECTION : 0, tall ? net.minecraft.world.TCTallWorld.MAX_SECTION : 16);
     }
 

@@ -273,7 +273,7 @@ public final class TCEntityCulling {
 	}
 
 	private static boolean isOpaque(int x, int y, int z) {
-		if (y < 0 || y > 255) {
+		if (y < net.minecraft.world.TCTallWorld.minY(world) || y >= net.minecraft.world.TCTallWorld.maxY(world)) {
 			return false;
 		}
 		int cx = x >> 4, cz = z >> 4;
