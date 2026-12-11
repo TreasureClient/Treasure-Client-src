@@ -29,7 +29,10 @@ public final class TCTallWorld {
 	public static long joinedAt, onAt;
 	public static boolean pluginAnswered;
 	/** Counters for F3 and ".viablocks". */
-	public static int statReceived, statStored, statLight;
+	public static int statReceived, statStored, statLight, statNotLoaded, statErrors;
+	/** Lowest and highest section number stored (shows if the server's numbering is off). */
+	public static int statMinSection = Integer.MAX_VALUE, statMaxSection = Integer.MIN_VALUE;
+	public static String lastError;
 
 	/** How long a player waits at most for the extra heights before falling like in vanilla. */
 	private static final long WAIT_MS = 10_000L;
@@ -65,11 +68,13 @@ public final class TCTallWorld {
 	/** One line for F3. */
 	public static String debugLine() {
 		if (!on) {
-			return null;
+			return pluginAnswered ? "Full height: off (the server's plugin didn't turn it on)" : null;
 		}
 		boolean celeritas = org.taumc.celeritas.impl.TreasureCeleritas.isActive();
-		return "Full height Y -64..319: " + statReceived + " sections received, " + statStored + " stored, "
-				+ statLight + " light updates, drawn by " + (celeritas ? "Celeritas" : "vanilla") + " renderer";
+		return "Full height: " + statReceived + " sections in, " + statStored + " stored"
+				+ (statStored > 0 ? " (Y " + (statMinSection << 4) + " to " + ((statMaxSection << 4) + 15) + ")" : "")
+				+ ", " + statLight + " light, " + statNotLoaded + " for unloaded chunks, " + statErrors + " errors"
+				+ (lastError != null ? " [" + lastError + "]" : "") + ", " + (celeritas ? "Celeritas" : "vanilla");
 	}
 
 	/** True for a Y the 1.12 chunk sections don't cover (below 0 or 256 and up). */
