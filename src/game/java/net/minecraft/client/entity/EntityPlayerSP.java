@@ -242,7 +242,9 @@ public class EntityPlayerSP extends AbstractClientPlayer {
 		}
 		this.tcWasInBlock = tcIn;
 
-		if (this.world.isBlockLoaded(new BlockPos(this.posX, 0.0D, this.posZ))) {
+		// Treasure Client: also wait for a tall world's blocks under your feet (TCTallWorld)
+		if (this.world.isBlockLoaded(new BlockPos(this.posX, 0.0D, this.posZ))
+				&& !net.minecraft.world.TCTallWorld.waiting(this)) {
 			super.onUpdate();
 
 			if (this.isRiding()) {

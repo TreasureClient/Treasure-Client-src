@@ -24,6 +24,11 @@ public final class TCServerChannels {
 
 	private static final Set<String> channels = new HashSet<String>();
 
+	/** True when the server lists the Treasure Client plugin's channels. */
+	public static boolean hasTreasurePlugin() {
+		return channels.contains(TreasureBlocksClient.DATA_CHANNEL) || channels.contains(TreasureBlocksClient.HELLO_CHANNEL);
+	}
+
 	/** True when this server sends the real modern blocks itself (TuffX+ or Treasure Client's plugin). */
 	public static boolean hasModernBlocksPlugin() {
 		return channels.contains(TuffViaBlocks.HANDSHAKE_CHANNEL) || channels.contains(TreasureViaHandshake.CHANNEL)

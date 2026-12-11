@@ -22,6 +22,11 @@ import net.minecraft.entity.player.EntityPlayer;
  *   game -> overlay: tccospub = "name\nlook" (your look, when it changes); tccosreq = names to look up (comma separated)
  *   overlay -> game: tccosdata = lines of "name=look" ("name=" = not a Treasure Client player)
  * Only Treasure Client draws these, so only Treasure Client players see them.
+ *
+ * A shared look carries "ts=" (when it was last shared, in minutes since 1970). While you play,
+ * your look is shared again every {@link #HEARTBEAT_MIN} minutes, and a look older than
+ * {@link #FRESH_MIN} minutes isn't drawn: someone who stopped using Treasure Client stops
+ * showing cosmetics instead of keeping them forever. Older versions skip "ts" like any unknown field.
  */
 public final class TCCosmetics {
 
@@ -103,6 +108,8 @@ public final class TCCosmetics {
 		private String[] akParts, hkParts, bkParts;
 		/** Their theme colour (0xRRGGBB), or -1 = yours, live. */
 		public int acc = -1;
+		/** When they last shared it (minutes since 1970), or -1 if not stamped (an older version). */
+		public long seen = -1L;
 
 		public boolean hasCape() {
 			return !"none".equals(cape) && TCCapeArt.known(capeArtId());
@@ -251,6 +258,14 @@ public final class TCCosmetics {
 		case "bk": if (!validBk(v)) return false; l.bk = v; return true;
 		case "as": case "asize": if (indexOf(SIZES, v) < 0) return false; l.auraSize = v; return true;
 		case "sp": case "aspeed": if (indexOf(SPEEDS, v) < 0) return false; l.auraSpeed = v; return true;
+		case "ts":
+			if (!withAccent || v.length() > 12) return false;
+			try {
+				l.seen = Long.parseLong(v);
+				return true;
+			} catch (NumberFormatException e) {
+				return false;
+			}
 		case "acc":
 			if (!withAccent || v.length() != 6) return false;
 			try {
@@ -322,6 +337,20 @@ public final class TCCosmetics {
 	private static final List<String> PENDING = new ArrayList<>();
 	/** How long another player's look is kept before asking again (they may have changed it). */
 	private static final long KEEP_MS = 180_000L;
+	/** Your look is shared again this often while you play, to say you're still on Treasure Client. */
+	static final long HEARTBEAT_MIN = 10L;
+	/** A look not shared again for this long belongs to someone who left Treasure Client: not drawn. */
+	static final long FRESH_MIN = 25L;
+
+	static long nowMinutes() {
+		return System.currentTimeMillis() / 60_000L;
+	}
+
+	/** True if a shared look was stamped recently (its owner is still on Treasure Client). */
+	static boolean fresh(Look l, long nowMin) {
+		// a little slack for clocks that are a bit ahead
+		return l != null && l.seen >= 0L && nowMin - l.seen <= FRESH_MIN && l.seen - nowMin <= 60L;
+	}
 
 	/** What a player in the world is wearing, or null for none. */
 	public static Look of(EntityPlayer p) {
@@ -350,7 +379,7 @@ public final class TCCosmetics {
 			o.askedAt = now;
 			PENDING.add(p.getName());
 		}
-		return o.look;
+		return fresh(o.look, nowMinutes()) ? o.look : null;
 	}
 
 	static boolean validName(String n) {
@@ -366,6 +395,7 @@ public final class TCCosmetics {
 
 	private static long lastPoll = 0L, lastPubCheck = 0L;
 	private static String lastPub = null, lastVer = null;
+	private static long lastPubMin = -1L;
 
 	/** Called every game tick: shares your look when it changes, and swaps lookups with the overlay. */
 	public static void tick() {
@@ -429,9 +459,12 @@ public final class TCCosmetics {
 		String name = mc.player != null ? mc.player.getName() : mc.getSession().getProfile().getName();
 		if (!validName(name)) return;
 		String s = name + "\n" + m.encode();
-		if (s.equals(lastPub)) return;
+		long min = nowMinutes();
+		// share when it changed, and again every few minutes while you play ("still here")
+		if (s.equals(lastPub) && min - lastPubMin < HEARTBEAT_MIN && min >= lastPubMin) return;
 		lastPub = s;
-		EagRuntime.setStorage("tccospub", s.getBytes(StandardCharsets.UTF_8));
+		lastPubMin = min;
+		EagRuntime.setStorage("tccospub", (s + ";ts=" + min).getBytes(StandardCharsets.UTF_8));
 	}
 
 	public static int indexOf(String[] a, String v) {

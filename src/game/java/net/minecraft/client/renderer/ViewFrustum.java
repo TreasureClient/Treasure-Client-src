@@ -11,6 +11,8 @@ public class ViewFrustum {
 	protected final RenderGlobal renderGlobal;
 	protected final World world;
 	protected int countChunksY;
+	/** Treasure Client: section number of the lowest row (-4 on a tall world, Y -64; else 0). */
+	protected int tcBaseSection;
 	protected int countChunksX;
 	protected int countChunksZ;
 	public RenderChunk[] renderChunks;
@@ -32,7 +34,7 @@ public class ViewFrustum {
 			for (int l = 0; l < this.countChunksY; ++l) {
 				for (int i1 = 0; i1 < this.countChunksZ; ++i1) {
 					int j1 = (i1 * this.countChunksY + l) * this.countChunksX + k;
-					BlockPos blockpos = new BlockPos(k * 16, l * 16, i1 * 16);
+					BlockPos blockpos = new BlockPos(k * 16, (l + this.tcBaseSection) * 16, i1 * 16);
 					this.renderChunks[j1] = renderChunkFactory.create(this.world, this.renderGlobal, blockpos, j++);
 				}
 			}
@@ -48,7 +50,10 @@ public class ViewFrustum {
 	protected void setCountChunksXYZ(int renderDistanceChunks) {
 		int i = renderDistanceChunks * 2 + 1;
 		this.countChunksX = i;
-		this.countChunksY = 16;
+		// Treasure Client: Y -64..319 (24 rows) on a tall world (TCTallWorld), else the usual 16
+		int min = net.minecraft.world.TCTallWorld.minY(this.world), max = net.minecraft.world.TCTallWorld.maxY(this.world);
+		this.tcBaseSection = min >> 4;
+		this.countChunksY = (max - min) >> 4;
 		this.countChunksZ = i;
 	}
 
@@ -64,7 +69,7 @@ public class ViewFrustum {
 				int k1 = this.getBaseCoordinate(j, k, j1);
 
 				for (int l1 = 0; l1 < this.countChunksY; ++l1) {
-					int i2 = l1 * 16;
+					int i2 = (l1 + this.tcBaseSection) * 16;
 					RenderChunk renderchunk = this.renderChunks[(j1 * this.countChunksY + l1) * this.countChunksX + l];
 					BlockPos blockpos = new BlockPos(i1, i2, k1);
 					if (!blockpos.equals(renderchunk.getPosition())) {
@@ -103,10 +108,10 @@ public class ViewFrustum {
 			}
 
 			for (int i2 = j; i2 <= i1; ++i2) {
-				int j2 = i2 % this.countChunksY;
+				int j2 = i2 - this.tcBaseSection;
 
-				if (j2 < 0) {
-					j2 += this.countChunksY;
+				if (j2 < 0 || j2 >= this.countChunksY) {
+					continue; // above or below the world
 				}
 
 				for (int k2 = k; k2 <= j1; ++k2) {
@@ -127,7 +132,7 @@ public class ViewFrustum {
 	@Nullable
 	public RenderChunk getRenderChunk(BlockPos pos) {
 		int i = MathHelper.intFloorDiv(pos.x, 16);
-		int j = MathHelper.intFloorDiv(pos.y, 16);
+		int j = MathHelper.intFloorDiv(pos.y, 16) - this.tcBaseSection;
 		int k = MathHelper.intFloorDiv(pos.z, 16);
 
 		if (j >= 0 && j < this.countChunksY) {

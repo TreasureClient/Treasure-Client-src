@@ -869,7 +869,8 @@ public class RenderGlobal implements IWorldEventListener, IResourceManagerReload
 					queue.add(renderglobal$containerlocalrenderinformation3);
 				}
 			} else {
-				int i = blockpos1.getY() > 0 ? 248 : 8;
+				// Treasure Client: the top or bottom row of a tall world too
+				int i = blockpos1.getY() > 0 ? net.minecraft.world.TCTallWorld.maxY(this.theWorld) - 8 : net.minecraft.world.TCTallWorld.minY(this.theWorld) + 8;
 
 				for (int j = -this.renderDistanceChunks; j <= this.renderDistanceChunks; ++j) {
 					for (int k = -this.renderDistanceChunks; k <= this.renderDistanceChunks; ++k) {
@@ -972,7 +973,7 @@ public class RenderGlobal implements IWorldEventListener, IResourceManagerReload
 	private RenderChunk getRenderChunkOffset(BlockPos playerPos, RenderChunk renderChunkBase, EnumFacing facing) {
 		BlockPos blockpos = renderChunkBase.getBlockPosOffset16(facing);
 
-        if (blockpos.y >= 0 && blockpos.y < 256) {
+        if (blockpos.y >= net.minecraft.world.TCTallWorld.minY(this.theWorld) && blockpos.y < net.minecraft.world.TCTallWorld.maxY(this.theWorld)) {
             int i = playerPos.x - blockpos.x;
             int j = playerPos.z - blockpos.z;
 
