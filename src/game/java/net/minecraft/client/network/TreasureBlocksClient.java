@@ -95,6 +95,10 @@ public final class TreasureBlocksClient {
 		ready = false;
 		statPalette = statKnown = statChunks = statBlocks = statTall = 0;
 		net.minecraft.world.TCTallWorld.statReceived = net.minecraft.world.TCTallWorld.statStored = net.minecraft.world.TCTallWorld.statLight = 0;
+		net.minecraft.world.TCTallWorld.statNotLoaded = net.minecraft.world.TCTallWorld.statErrors = 0;
+		net.minecraft.world.TCTallWorld.statMinSection = Integer.MAX_VALUE;
+		net.minecraft.world.TCTallWorld.statMaxSection = Integer.MIN_VALUE;
+		net.minecraft.world.TCTallWorld.lastError = null;
 		setTall(false);
 	}
 
@@ -230,7 +234,10 @@ public final class TreasureBlocksClient {
 				break; // a newer server: ignore what we don't know
 			}
 		} catch (Throwable t) {
-			// ignore a malformed message
+			// ignore a malformed message, but count it for F3
+			net.minecraft.world.TCTallWorld.statErrors++;
+			String m = t.getClass().getSimpleName() + (t.getMessage() != null ? ": " + t.getMessage() : "");
+			net.minecraft.world.TCTallWorld.lastError = m.length() > 60 ? m.substring(0, 60) : m;
 		}
 		TuffViaBlocks.flushDirty(Minecraft.getMinecraft());
 	}
@@ -340,6 +347,9 @@ public final class TreasureBlocksClient {
 					|| !net.minecraft.world.TCTallWorld.extra(sy << 4)
 					|| sy < net.minecraft.world.TCTallWorld.MIN_SECTION
 					|| sy >= net.minecraft.world.TCTallWorld.MAX_SECTION) {
+				if (chunk == null || chunk.isEmpty()) {
+					net.minecraft.world.TCTallWorld.statNotLoaded++;
+				}
 				continue; // not loaded here (any more), or not a tall-world section
 			}
 			placeSection(mc, chunk, sy, flags, blocks, sky ? skyLight : null, blockLight, sky);
@@ -356,6 +366,8 @@ public final class TreasureBlocksClient {
 		} else {
 			chunk.tcTallReceived = true;
 			net.minecraft.world.TCTallWorld.statStored++;
+			net.minecraft.world.TCTallWorld.statMinSection = Math.min(net.minecraft.world.TCTallWorld.statMinSection, sy);
+			net.minecraft.world.TCTallWorld.statMaxSection = Math.max(net.minecraft.world.TCTallWorld.statMaxSection, sy);
 			// a whole new section: drop the old one's chests, signs ...
 			java.util.List<net.minecraft.util.math.BlockPos> gone = new ArrayList<net.minecraft.util.math.BlockPos>();
 			for (net.minecraft.util.math.BlockPos p : chunk.getTileEntityMap().keySet()) {
