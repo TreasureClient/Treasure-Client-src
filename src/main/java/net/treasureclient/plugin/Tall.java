@@ -107,16 +107,22 @@ final class Tall {
 	}
 
 	/** One palette entry: a 1.12 state, a modern block the client draws, or stone/air. */
-	static void entry(Wire w, Session s, int globalId) {
+	static int entry(Wire w, Session s, int globalId) {
 		LegacyBlocks.Entry e = s.plugin.legacy.get(globalId);
 		if (e.legacy >= 0) {
 			w.varInt(e.legacy << 1);
+			return e.legacy == 0 ? KIND_AIR : KIND_LEGACY;
 		} else if (e.modern != null && s.drawable.contains(e.base)) {
 			w.varInt(1).str(e.modern);
+			return KIND_MODERN;
 		} else {
 			w.varInt(e.fallback << 1);
+			return e.fallback == 0 ? KIND_AIR : KIND_STONE;
 		}
 	}
+
+	/** What a palette entry became, for /treasureclient. */
+	static final int KIND_AIR = 0, KIND_LEGACY = 1, KIND_MODERN = 2, KIND_STONE = 3;
 
 	/**
 	 * One section. blocks null = all air (unless keepBlocks). sky / light null = not sent
@@ -152,7 +158,14 @@ final class Tall {
 		w.u8(sy).u8(flags);
 		if ((flags & F_BLOCKS) != 0) {
 			w.varInt(pal.size());
-			for (int id : pal) entry(w, s, id);
+			int[] count = new int[pal.size()];
+			for (int k = 0; k < 4096; k++) count[idx[k]]++;
+			for (int n = 0; n < pal.size(); n++) {
+				int id = pal.get(n);
+				int kind = entry(w, s, id);
+				// count the blocks the player gets (air in the world stays uncounted)
+				if (id != 0) s.tallBlocks[kind].add(count[n]);
+			}
 			int i = 0;
 			while (i < 4096) {
 				int v = idx[i], j = i + 1;

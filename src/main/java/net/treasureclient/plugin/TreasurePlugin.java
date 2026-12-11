@@ -307,6 +307,11 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 							: ", normal height (older client)")
 					+ "; world Y " + s.bukkitMin + " to " + (s.bukkitMin + s.bukkitHeight - 1) + " (PacketEvents: "
 					+ s.user.getMinWorldHeight() + ", " + s.user.getTotalWorldHeight() + " high)");
+			if (s.tallClient) {
+				sender.sendMessage("   full-height blocks sent: " + s.tallBlocks[Tall.KIND_LEGACY].sum() + " as 1.12 blocks, "
+						+ s.tallBlocks[Tall.KIND_MODERN].sum() + " as modern blocks, " + s.tallBlocks[Tall.KIND_STONE].sum()
+						+ " as stone (no match), " + s.tallBlocks[Tall.KIND_AIR].sum() + " turned into air");
+			}
 		}
 		return true;
 	}

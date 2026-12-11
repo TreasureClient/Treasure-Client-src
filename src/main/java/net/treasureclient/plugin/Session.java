@@ -46,6 +46,10 @@ final class Session {
 	volatile int bukkitMin, bukkitHeight = -1;
 	private volatile boolean warnedHeight;
 	volatile int statTall;
+	/** Blocks sent below 0 / above 255 by what they became: air, 1.12 block, modern block, stone. */
+	final java.util.concurrent.atomic.LongAdder[] tallBlocks = {
+			new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder(),
+			new java.util.concurrent.atomic.LongAdder(), new java.util.concurrent.atomic.LongAdder() };
 	private final Set<String> incoming = new HashSet<>();
 
 	// network thread only
