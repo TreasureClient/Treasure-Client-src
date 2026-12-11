@@ -39,11 +39,14 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 
 	static final String DATA_CHANNEL = "treasure:blocks";
 	static final String HELLO_CHANNEL = "treasure:hello";
-	static final int PROTOCOL = 1;
+	static final int PROTOCOL = 2;
+	/** Hello flag: the client can show Y -64..319. */
+	static final int FLAG_TALL = 1;
 	/** Chunks snapshotted per tick when a player first connects. */
 	private static final int CATCH_UP_PER_TICK = 24;
 
 	final BlockNames names = new BlockNames();
+	final LegacyBlocks legacy = new LegacyBlocks(names);
 	private final Map<UUID, Session> sessions = new ConcurrentHashMap<>();
 	private boolean debug;
 
@@ -51,16 +54,24 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 	public void onEnable() {
 		saveDefaultConfig();
 		debug = getConfig().getBoolean("debug", false);
+		try {
+			legacy.build();
+			debug("1.12 block table: " + legacy.typeCount() + " block types.");
+		} catch (Throwable t) {
+			getLogger().warning("Couldn't read PacketEvents' 1.12 block table; below Y 0 and above Y 255 will show stone: " + t);
+		}
+		Tall.startPool();
 		getServer().getMessenger().registerOutgoingPluginChannel(this, DATA_CHANNEL);
 		getServer().getMessenger().registerIncomingPluginChannel(this, HELLO_CHANNEL, this);
 		getServer().getPluginManager().registerEvents(this, this);
 		PacketEvents.getAPI().getEventManager().registerListener(new PacketHandler(this), PacketListenerPriority.MONITOR);
-		getLogger().info("Ready: Treasure Client players will see modern blocks.");
+		getLogger().info("Ready: Treasure Client players will see modern blocks and the full Y -64 to 319 world.");
 	}
 
 	@Override
 	public void onDisable() {
 		sessions.clear();
+		Tall.stopPool();
 	}
 
 	Session session(UUID id) {
@@ -94,6 +105,7 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 			List<String> list = new ArrayList<>(n);
 			for (int i = 0; i < n; i++) list.add(r.str(128));
 			boolean last = r.bool();
+			int flags = r.hasMore() ? r.varInt() : 0; // protocol 2 clients add flags; protocol 1 ones don't
 
 			Session s = sessions.get(player.getUniqueId());
 			if (s == null || s.ready) {
@@ -104,10 +116,12 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 				sessions.put(player.getUniqueId(), s);
 			}
 			s.clientProtocol = protocol;
+			s.tallClient = (flags & FLAG_TALL) != 0;
 			if (!s.addHello(list, last)) return;
 
 			Session ready = s;
-			getLogger().info(player.getName() + " is on Treasure Client (" + ready.drawable.size() + " modern blocks it can draw).");
+			getLogger().info(player.getName() + " is on Treasure Client (" + ready.drawable.size() + " modern blocks it can draw"
+					+ (ready.tallClient ? ", full world height" : "") + ").");
 			ChannelHelper.runInEventLoop(s.user.getChannel(), ready::start);
 			catchUp(player, ready);
 		} catch (Throwable t) {
@@ -136,6 +150,7 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 		}
 		int minY = Math.max(Session.MIN_Y, world.getMinHeight());
 		int maxY = Math.min(Session.MAX_Y, world.getMaxHeight() - 1);
+		int worldMin = world.getMinHeight(), worldMax = world.getMaxHeight();
 		new BukkitRunnable() {
 			@Override
 			public void run() {
@@ -148,8 +163,11 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 					if (!world.isChunkLoaded(c[0], c[1])) continue;
 					Chunk chunk = world.getChunkAt(c[0], c[1]);
 					ChunkSnapshot snap = chunk.getChunkSnapshot(false, false, false);
-					getServer().getScheduler().runTaskAsynchronously(TreasurePlugin.this,
-							() -> scanSnapshot(s, snap, minY, maxY));
+					int gen = s.worldGen;
+					getServer().getScheduler().runTaskAsynchronously(TreasurePlugin.this, () -> {
+						scanSnapshot(s, snap, minY, maxY);
+						scanTall(s, gen, snap, worldMin, worldMax);
+					});
 				}
 				if (todo.isEmpty()) cancel();
 			}
@@ -209,6 +227,50 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 		}
 	}
 
+	/** Off the main thread: the tall-world sections (all blocks and light) of a chunk the player already has. */
+	private void scanTall(Session s, int gen, ChunkSnapshot snap, int worldMin, int worldMax) {
+		if (!s.tallWorld || s.worldGen != gen) return;
+		try {
+			int cx = snap.getX(), cz = snap.getZ();
+			Map<org.bukkit.block.data.BlockData, Integer> ids = new java.util.HashMap<>();
+			List<Wire> parts = new ArrayList<>();
+			for (int sy = worldMin >> 4; sy < (worldMax + 15) >> 4; sy++) {
+				if (!Tall.tallSection(sy)) continue;
+				int y0 = sy << 4;
+				int[] sec = new int[4096];
+				byte[] sky = new byte[2048], bl = new byte[2048];
+				boolean air = true;
+				for (int y = 0; y < 16; y++) {
+					for (int z = 0; z < 16; z++) {
+						for (int x = 0; x < 16; x++) {
+							int k = (y << 8) | (z << 4) | x;
+							org.bukkit.block.data.BlockData bd = snap.getBlockData(x, y0 + y, z);
+							Integer id = ids.get(bd);
+							if (id == null) {
+								id = legacy.idOf(bd.getAsString());
+								ids.put(bd, id);
+							}
+							sec[k] = id;
+							if (id != 0) air = false;
+							int shift = (k & 1) << 2;
+							sky[k >> 1] |= (byte) ((snap.getBlockSkyLight(x, y0 + y, z) & 15) << shift);
+							bl[k >> 1] |= (byte) ((snap.getBlockEmittedLight(x, y0 + y, z) & 15) << shift);
+						}
+					}
+				}
+				parts.add(Tall.section(s, sy, air ? null : (x, y, z) -> sec[(y << 8) | (z << 4) | x], false, sky, bl));
+			}
+			s.tallQueue.submit(() -> {
+				if (s.worldGen != gen || !sessions.containsValue(s)) return;
+				s.loaded.add(Session.key(cx, cz));
+				Tall.sendSections(s, cx, cz, parts);
+				s.statTall++;
+			});
+		} catch (Throwable t) {
+			debug("Couldn't scan the tall world of a chunk for " + s.name + ": " + t);
+		}
+	}
+
 	// ------------------------------------------------------------------ /treasureclient
 
 	@Override
@@ -221,7 +283,9 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 		for (Session s : sessions.values()) {
 			sender.sendMessage(" §e" + s.name + "§r: " + (s.ready ? "connected" : "saying hello")
 					+ ", can draw " + s.drawable.size() + " block types, palette " + s.statPalette
-					+ ", chunks " + s.statChunks + ", single blocks " + s.statBlocks);
+					+ ", chunks " + s.statChunks + ", single blocks " + s.statBlocks
+					+ (s.tallClient ? ", full height " + (s.tallWorld ? "on (" + s.statTall + " chunks)" : "off in this world")
+							: ", normal height (older client)"));
 		}
 		return true;
 	}

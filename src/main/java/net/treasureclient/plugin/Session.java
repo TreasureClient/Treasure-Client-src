@@ -27,12 +27,22 @@ final class Session {
 	final UUID uuid;
 	final String name;
 	final User user;
-	private final TreasurePlugin plugin;
+	final TreasurePlugin plugin;
 
 	/** The modern blocks this player's client can draw (base names, e.g. "deepslate"). */
 	volatile Set<String> drawable = Set.of();
 	volatile boolean ready;
 	int clientProtocol;
+	/** The client said (hello flag 1) it can show Y -64..319. */
+	volatile boolean tallClient;
+	/** That, and the player's current world reaches below 0 or above 255. */
+	volatile boolean tallWorld;
+	/** Bumped on every world change, so queued work for the old world is dropped. */
+	volatile int worldGen;
+	/** Chunks this player has (chunk key), so light and block updates elsewhere are skipped. */
+	final java.util.Set<Long> loaded = java.util.concurrent.ConcurrentHashMap.newKeySet();
+	final Tall.Queue tallQueue = new Tall.Queue();
+	volatile int statTall;
 	private final Set<String> incoming = new HashSet<>();
 
 	// network thread only
@@ -67,6 +77,27 @@ final class Session {
 		statPalette = 0;
 		send(new Wire().u8(OP_READY).varInt(TreasurePlugin.PROTOCOL));
 		ready = true;
+		sendWorld();
+	}
+
+	static long key(int cx, int cz) {
+		return ((long) cx << 32) ^ (cz & 0xFFFFFFFFL);
+	}
+
+	/** Tells a tall-capable client the height of the world it's in now. Network thread. */
+	void sendWorld() {
+		worldGen++;
+		loaded.clear();
+		tallQueue.clear();
+		if (!tallClient) return;
+		int min = user.getMinWorldHeight();
+		int height = user.getTotalWorldHeight();
+		if (height <= 0) { // not known yet
+			min = 0;
+			height = 256;
+		}
+		tallWorld = min < 0 || min + height > 256;
+		send(new Wire().u8(Tall.OP_WORLD).varInt(min).varInt(height));
 	}
 
 	/** Palette number for a server block id, or 0 if this client doesn't draw it. */
@@ -174,6 +205,11 @@ final class Session {
 	}
 
 	private void send(Wire w) {
-		user.sendPacketSilently(new WrapperPlayServerPluginMessage(TreasurePlugin.DATA_CHANNEL, w.bytes()));
+		send(w.bytes());
+	}
+
+	/** Any thread. */
+	void send(byte[] bytes) {
+		user.sendPacketSilently(new WrapperPlayServerPluginMessage(TreasurePlugin.DATA_CHANNEL, bytes));
 	}
 }

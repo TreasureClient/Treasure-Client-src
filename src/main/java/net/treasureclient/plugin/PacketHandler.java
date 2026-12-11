@@ -9,14 +9,19 @@ import com.github.retrooper.packetevents.event.UserDisconnectEvent;
 import com.github.retrooper.packetevents.protocol.packettype.PacketType;
 import com.github.retrooper.packetevents.protocol.world.chunk.BaseChunk;
 import com.github.retrooper.packetevents.protocol.world.chunk.Column;
+import com.github.retrooper.packetevents.protocol.world.chunk.LightData;
 import com.github.retrooper.packetevents.util.Vector3i;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerBlockChange;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerChunkData;
 import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerMultiBlockChange;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUnloadChunk;
+import com.github.retrooper.packetevents.wrapper.play.server.WrapperPlayServerUpdateLight;
 
 /**
- * Watches the chunks and block changes the server sends to Treasure Client players, and right
- * after each one sends the real modern blocks in it. Runs on the player's network thread.
+ * Watches the chunks, light and block changes the server sends to Treasure Client players, and
+ * right after each one sends what ViaBackwards can't show them: modern blocks in Y 0..255
+ * (protocol 1) and everything below 0 and above 255 (protocol 2, tall world). Runs on the
+ * player's network thread; the tall-world scanning runs on {@link Tall}'s pool.
  */
 final class PacketHandler implements PacketListener {
 
@@ -31,7 +36,9 @@ final class PacketHandler implements PacketListener {
 		if (event.isCancelled() || event.getUser() == null || event.getUser().getUUID() == null) return;
 		Object type = event.getPacketType();
 		if (type != PacketType.Play.Server.CHUNK_DATA && type != PacketType.Play.Server.BLOCK_CHANGE
-				&& type != PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
+				&& type != PacketType.Play.Server.MULTI_BLOCK_CHANGE && type != PacketType.Play.Server.UPDATE_LIGHT
+				&& type != PacketType.Play.Server.UNLOAD_CHUNK && type != PacketType.Play.Server.JOIN_GAME
+				&& type != PacketType.Play.Server.RESPAWN) {
 			return;
 		}
 		Session s = plugin.session(event.getUser().getUUID());
@@ -42,25 +49,56 @@ final class PacketHandler implements PacketListener {
 			} else if (type == PacketType.Play.Server.BLOCK_CHANGE) {
 				WrapperPlayServerBlockChange w = new WrapperPlayServerBlockChange(event);
 				Vector3i p = w.getBlockPosition();
-				if (p.getY() < Session.MIN_Y || p.getY() > Session.MAX_Y) return;
-				int n = s.forGlobal(w.getBlockId());
-				if (n == 0) return;
-				List<int[]> one = new ArrayList<>(1);
-				one.add(new int[] { p.getX(), p.getY(), p.getZ(), n });
-				event.getTasksAfterSend().add(() -> s.sendBlocks(one));
-			} else {
+				int id = w.getBlockId();
+				if (p.getY() >= Session.MIN_Y && p.getY() <= Session.MAX_Y) {
+					int n = s.forGlobal(id);
+					if (n == 0) return;
+					List<int[]> one = new ArrayList<>(1);
+					one.add(new int[] { p.getX(), p.getY(), p.getZ(), n });
+					event.getTasksAfterSend().add(() -> s.sendBlocks(one));
+				} else if (s.tallWorld && Tall.tallSection(p.getY() >> 4)) {
+					List<int[]> one = new ArrayList<>(1);
+					one.add(new int[] { p.getX(), p.getY(), p.getZ(), id });
+					tallBlocks(event, s, one);
+				}
+			} else if (type == PacketType.Play.Server.MULTI_BLOCK_CHANGE) {
 				WrapperPlayServerMultiBlockChange w = new WrapperPlayServerMultiBlockChange(event);
 				List<int[]> list = new ArrayList<>();
+				List<int[]> tall = new ArrayList<>();
 				for (WrapperPlayServerMultiBlockChange.EncodedBlock b : w.getBlocks()) {
-					if (b.getY() < Session.MIN_Y || b.getY() > Session.MAX_Y) continue;
-					int n = s.forGlobal(b.getBlockId());
-					if (n != 0) list.add(new int[] { b.getX(), b.getY(), b.getZ(), n });
+					if (b.getY() >= Session.MIN_Y && b.getY() <= Session.MAX_Y) {
+						int n = s.forGlobal(b.getBlockId());
+						if (n != 0) list.add(new int[] { b.getX(), b.getY(), b.getZ(), n });
+					} else if (s.tallWorld && Tall.tallSection(b.getY() >> 4)) {
+						tall.add(new int[] { b.getX(), b.getY(), b.getZ(), b.getBlockId() });
+					}
 				}
 				if (!list.isEmpty()) event.getTasksAfterSend().add(() -> s.sendBlocks(list));
+				if (!tall.isEmpty()) tallBlocks(event, s, tall);
+			} else if (type == PacketType.Play.Server.UPDATE_LIGHT) {
+				if (s.tallWorld) light(event, s);
+			} else if (type == PacketType.Play.Server.UNLOAD_CHUNK) {
+				WrapperPlayServerUnloadChunk w = new WrapperPlayServerUnloadChunk(event);
+				s.loaded.remove(Session.key(w.getChunkX(), w.getChunkZ()));
+			} else {
+				// JOIN_GAME / RESPAWN: a new world, maybe a different height
+				event.getTasksAfterSend().add(s::sendWorld);
 			}
 		} catch (Throwable t) {
 			plugin.debug("Couldn't read a packet for " + s.name + ": " + t);
 		}
+	}
+
+	private void tallBlocks(PacketSendEvent event, Session s, List<int[]> blocks) {
+		int gen = s.worldGen;
+		event.getTasksAfterSend().add(() -> s.tallQueue.submit(() -> {
+			if (s.worldGen != gen || !s.tallWorld) return;
+			List<int[]> keep = new ArrayList<>(blocks.size());
+			for (int[] b : blocks) {
+				if (s.loaded.contains(Session.key(b[0] >> 4, b[2] >> 4))) keep.add(b);
+			}
+			if (!keep.isEmpty()) Tall.sendBlocks(s, keep);
+		}));
 	}
 
 	private void chunk(PacketSendEvent event, Session s) {
@@ -69,6 +107,9 @@ final class PacketHandler implements PacketListener {
 		BaseChunk[] chunks = col.getChunks();
 		if (chunks == null) return;
 		int firstSection = event.getUser().getMinWorldHeight() >> 4;
+		int cx = col.getX(), cz = col.getZ();
+
+		// Y 0..255: modern blocks on top of what ViaBackwards sent (protocol 1)
 		int[] ys = new int[chunks.length];
 		int[][] secs = new int[chunks.length][];
 		boolean any = false;
@@ -95,9 +136,62 @@ final class PacketHandler implements PacketListener {
 			}
 		}
 		if (any) {
-			int cx = col.getX(), cz = col.getZ();
 			event.getTasksAfterSend().add(() -> s.sendChunk(cx, cz, ys, secs));
 		}
+
+		// below 0 and above 255: everything, with light (protocol 2)
+		if (s.tallWorld) {
+			LightData ld = w.getLightData();
+			int gen = s.worldGen;
+			event.getTasksAfterSend().add(() -> {
+				s.loaded.add(Session.key(cx, cz));
+				s.tallQueue.submit(() -> tallChunk(s, gen, cx, cz, firstSection, chunks, ld));
+			});
+		}
+	}
+
+	/** Pool thread: encode and send the tall sections of one chunk. */
+	private static void tallChunk(Session s, int gen, int cx, int cz, int firstSection, BaseChunk[] chunks,
+			LightData ld) {
+		if (s.worldGen != gen || !s.loaded.contains(Session.key(cx, cz))) return;
+		List<Wire> parts = new ArrayList<>();
+		for (int i = 0; i < chunks.length; i++) {
+			int sy = firstSection + i;
+			if (!Tall.tallSection(sy)) continue;
+			BaseChunk c = chunks[i];
+			Tall.Blocks blocks = c == null || c.isEmpty() ? null : c::getBlockId;
+			int bit = i + 1; // light masks start one section below the world
+			byte[] sky = ld == null ? null
+					: Tall.light(ld.getSkyLightMask(), ld.getEmptySkyLightMask(), ld.getSkyLightArray(), bit);
+			byte[] bl = ld == null ? null
+					: Tall.light(ld.getBlockLightMask(), ld.getEmptyBlockLightMask(), ld.getBlockLightArray(), bit);
+			parts.add(Tall.section(s, sy, blocks, false, sky, bl));
+		}
+		Tall.sendSections(s, cx, cz, parts);
+		s.statTall++;
+	}
+
+	private void light(PacketSendEvent event, Session s) {
+		WrapperPlayServerUpdateLight w = new WrapperPlayServerUpdateLight(event);
+		LightData ld = w.getLightData();
+		if (ld == null) return;
+		int cx = w.getX(), cz = w.getZ();
+		int firstSection = event.getUser().getMinWorldHeight() >> 4;
+		int gen = s.worldGen;
+		event.getTasksAfterSend().add(() -> s.tallQueue.submit(() -> {
+			if (s.worldGen != gen || !s.loaded.contains(Session.key(cx, cz))) return;
+			List<Wire> parts = new ArrayList<>();
+			int sections = event.getUser().getTotalWorldHeight() >> 4;
+			for (int i = 0; i < sections; i++) {
+				int sy = firstSection + i;
+				if (!Tall.tallSection(sy)) continue;
+				int bit = i + 1;
+				byte[] sky = Tall.light(ld.getSkyLightMask(), ld.getEmptySkyLightMask(), ld.getSkyLightArray(), bit);
+				byte[] bl = Tall.light(ld.getBlockLightMask(), ld.getEmptyBlockLightMask(), ld.getBlockLightArray(), bit);
+				if (sky != null || bl != null) parts.add(Tall.section(s, sy, null, true, sky, bl));
+			}
+			Tall.sendSections(s, cx, cz, parts);
+		}));
 	}
 
 	@Override

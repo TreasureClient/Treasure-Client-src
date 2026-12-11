@@ -224,7 +224,11 @@ JS repo first, then WASM, then copy the `.teadbg`. The in-game version label is 
 - Protocol (README.md): the client says hello on `treasure:hello` with the block names it can draw; the server sends
   palette + chunk runs + single blocks on `treasure:blocks` right after each chunk / block change packet. Client side:
   `TreasureBlocksClient.java` (WASM + JS), which places blocks through `TuffViaBlocks.placeState`.
-- Covers y 0..255 and only blocks the client has models for. Below y=0 and modern mobs need client work first.
+- Protocol 2 (plugin 1.1.0+): for clients that set hello flag 1 it also sends the full height Y -64..319, i.e. all
+  blocks below 0 and above 255 (1.12 states from PacketEvents' 1.12 table, modern ones by name) with light, zlib
+  compressed, from a 2-thread pool with one ordered queue per player. Client side: `TCTallWorld` (on only when the
+  plugin says the world is tall), extra sections in `Chunk.tcSection`, Celeritas section range -4..20. Older clients
+  and plugins keep working at 0..255. Modern mobs still need client work.
 - Downloads go in GitHub releases tagged `plugin-v<x>` (only when the owner asks; delete them when asked).
 
 ---

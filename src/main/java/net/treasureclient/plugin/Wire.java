@@ -55,6 +55,17 @@ final class Wire {
 		return this;
 	}
 
+	Wire raw(byte[] b) {
+		return raw(b, 0, b.length);
+	}
+
+	Wire raw(byte[] b, int off, int n) {
+		room(n);
+		System.arraycopy(b, off, buf, len, n);
+		len += n;
+		return this;
+	}
+
 	Wire str(String s) {
 		byte[] b = s.getBytes(StandardCharsets.UTF_8);
 		varInt(b.length);
@@ -76,6 +87,10 @@ final class Wire {
 		int u8() {
 			if (pos >= b.length) throw new IllegalArgumentException("short message");
 			return b[pos++] & 0xFF;
+		}
+
+		boolean hasMore() {
+			return pos < b.length;
 		}
 
 		boolean bool() {
