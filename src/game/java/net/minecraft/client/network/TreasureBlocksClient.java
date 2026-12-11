@@ -94,11 +94,7 @@ public final class TreasureBlocksClient {
 		modern.clear();
 		ready = false;
 		statPalette = statKnown = statChunks = statBlocks = statTall = 0;
-		net.minecraft.world.TCTallWorld.statReceived = net.minecraft.world.TCTallWorld.statStored = net.minecraft.world.TCTallWorld.statLight = 0;
-		net.minecraft.world.TCTallWorld.statNotLoaded = net.minecraft.world.TCTallWorld.statErrors = 0;
-		net.minecraft.world.TCTallWorld.statMinSection = Integer.MAX_VALUE;
-		net.minecraft.world.TCTallWorld.statMaxSection = Integer.MIN_VALUE;
-		net.minecraft.world.TCTallWorld.lastError = null;
+		net.minecraft.world.TCTallWorld.resetStats();
 		setTall(false);
 	}
 
@@ -272,21 +268,31 @@ public final class TreasureBlocksClient {
 
 	// ---------------------------------------------------------------- tall world (protocol 2)
 
+	/** A modern block we couldn't resolve: a stone that is a distinct object, so it can be counted. */
+	private static final IBlockState TALL_FALLBACK = net.minecraft.init.Blocks.STONE.getDefaultState()
+			.withProperty(net.minecraft.block.BlockStone.VARIANT, net.minecraft.block.BlockStone.EnumType.STONE);
+	/** Kinds of the last palette read: 0 air, 1 1.12, 2 modern, 3 unknown. */
+	private static int lastKind;
+
 	/** One palette entry of a tall world message. */
 	private static IBlockState entry(PacketBuffer buf) {
 		int tag = buf.readVarIntFromBuffer();
 		if ((tag & 1) == 0) {
-			return Block.getStateById(tag >>> 1);
+			IBlockState legacy = Block.getStateById(tag >>> 1);
+			lastKind = legacy.getBlock() == net.minecraft.init.Blocks.AIR ? 0 : 1;
+			return legacy;
 		}
 		String s = buf.readStringFromBuffer(1024);
 		IBlockState st = modern.get(s);
 		if (st == null) {
 			st = TuffViaBlocks.resolve("minecraft:" + s);
 			if (st == null) {
-				st = net.minecraft.init.Blocks.STONE.getDefaultState(); // shouldn't happen: we said we draw it
+				st = TALL_FALLBACK; // shouldn't happen: we said we draw it
+				net.minecraft.world.TCTallWorld.lastFallback = s.length() > 40 ? s.substring(0, 40) : s;
 			}
 			modern.put(s, st);
 		}
+		lastKind = st == TALL_FALLBACK ? 3 : 2;
 		return st;
 	}
 
@@ -319,8 +325,10 @@ public final class TreasureBlocksClient {
 					return;
 				}
 				IBlockState[] pal = new IBlockState[size];
+				int[] kind = new int[size];
 				for (int i = 0; i < size; i++) {
 					pal[i] = entry(buf);
+					kind[i] = lastKind;
 				}
 				blocks = new IBlockState[4096];
 				int idx = 0;
@@ -330,6 +338,13 @@ public final class TreasureBlocksClient {
 						return; // broken data
 					}
 					java.util.Arrays.fill(blocks, idx, idx + run, pal[p]);
+					if (kind[p] == 1) {
+						net.minecraft.world.TCTallWorld.statLegacyBlocks += run;
+					} else if (kind[p] == 2) {
+						net.minecraft.world.TCTallWorld.statModernBlocks += run;
+					} else if (kind[p] == 3) {
+						net.minecraft.world.TCTallWorld.statFallbackBlocks += run;
+					}
 					idx += run;
 				}
 			}

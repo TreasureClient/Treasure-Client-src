@@ -386,6 +386,9 @@ public abstract class RenderSectionManager {
         }
         RenderRegion region = this.regions.createForChunk(x, y, z);
         RenderSection renderSection = new RenderSection(region, x, y, z);
+        if (y < 0 || y >= 16) {
+            net.minecraft.world.TCTallWorld.statRenderSections++; // Treasure Client: F3 count
+        }
         region.addSection(renderSection);
         renderSection.setMetadataSink(this.metadataSink);
         this.sectionByPosition.put(key, renderSection);
@@ -404,6 +407,9 @@ public abstract class RenderSectionManager {
         RenderSection section = this.sectionByPosition.remove(PositionUtil.packSection(x, y, z));
         if (section == null) {
             return;
+        }
+        if (y < 0 || y >= 16) {
+            net.minecraft.world.TCTallWorld.statRenderSections--; // Treasure Client: F3 count
         }
         RenderRegion region = section.getRegion();
         if (region != null) {

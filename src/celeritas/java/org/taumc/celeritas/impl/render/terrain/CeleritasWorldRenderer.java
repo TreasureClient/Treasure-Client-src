@@ -59,12 +59,12 @@ public class CeleritasWorldRenderer extends SimpleWorldRenderer<WorldClient, Vin
 
     @Override
     public int getMinimumBuildHeight() {
-        return 0;
+        return net.minecraft.world.TCTallWorld.minY(this.world); // Treasure Client: tall worlds
     }
 
     @Override
     public int getMaximumBuildHeight() {
-        return this.world.getHeight();
+        return net.minecraft.world.TCTallWorld.maxY(this.world);
     }
 
     @Override
