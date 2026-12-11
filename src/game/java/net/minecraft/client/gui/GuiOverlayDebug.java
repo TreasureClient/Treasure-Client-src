@@ -230,6 +230,10 @@ public class GuiOverlayDebug extends Gui {
 				} else {
 					list.add("Outside of world...");
 				}
+				String tcTall = net.minecraft.world.TCTallWorld.debugLine(); // Treasure Client: full-height status
+				if (tcTall != null) {
+					list.add(tcTall);
+				}
 			}
 
 			if (this.mc.objectMouseOver != null && this.mc.objectMouseOver.typeOfHit == RayTraceResult.Type.BLOCK

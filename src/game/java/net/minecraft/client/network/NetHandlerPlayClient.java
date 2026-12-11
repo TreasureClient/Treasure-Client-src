@@ -394,6 +394,8 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient {
 	 */
 	public void handleJoinGame(SPacketJoinGame packetIn) {
 		net.minecraft.world.TCTallWorld.on = false; // Treasure Client: a new server starts at the normal height
+		net.minecraft.world.TCTallWorld.joinedAt = System.currentTimeMillis();
+		net.minecraft.world.TCTallWorld.pluginAnswered = false;
 		this.gameController.playerController = new PlayerControllerMP(this.gameController, this);
 		this.clientWorldController = new WorldClient(this, new WorldSettings(0L, packetIn.getGameType(), false,
 				packetIn.isHardcoreMode(), packetIn.getWorldType()), packetIn.getDimension(), packetIn.getDifficulty());

@@ -90,7 +90,7 @@ public class ChunkCache implements IBlockAccess {
 	}
 
 	public IBlockState getBlockState(BlockPos pos) {
-		if (pos.getY() >= 0 && pos.getY() < 256) {
+		if (pos.getY() >= net.minecraft.world.TCTallWorld.minY(this.worldObj) && pos.getY() < net.minecraft.world.TCTallWorld.maxY(this.worldObj)) { // Treasure Client: tall worlds
 			int i = (pos.getX() >> 4) - this.chunkX;
 			int j = (pos.getZ() >> 4) - this.chunkZ;
 
@@ -125,7 +125,7 @@ public class ChunkCache implements IBlockAccess {
 	}
 	
 	private IBlockState getBlockStateRawFaster(BlockPos pos) {
-		if (pos.y >= 0 && pos.y < 256) {
+		if (pos.y >= net.minecraft.world.TCTallWorld.minY(this.worldObj) && pos.y < net.minecraft.world.TCTallWorld.maxY(this.worldObj)) {
 			int i = (pos.x >> 4) - this.chunkX;
 			int j = (pos.z >> 4) - this.chunkZ;
 			return this.chunkArray[i][j].getBlockState(pos);
@@ -150,7 +150,7 @@ public class ChunkCache implements IBlockAccess {
 	}
 
 	public int getLightFor(EnumSkyBlock p_175628_1_, BlockPos pos) {
-		if (pos.getY() >= 0 && pos.getY() < 256) {
+		if (pos.getY() >= net.minecraft.world.TCTallWorld.minY(this.worldObj) && pos.getY() < net.minecraft.world.TCTallWorld.maxY(this.worldObj)) { // Treasure Client: tall worlds
 			int i = (pos.getX() >> 4) - this.chunkX;
 			int j = (pos.getZ() >> 4) - this.chunkZ;
 			return this.chunkArray[i][j].getLightFor(p_175628_1_, pos);

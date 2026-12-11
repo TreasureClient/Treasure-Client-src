@@ -94,6 +94,7 @@ public final class TreasureBlocksClient {
 		modern.clear();
 		ready = false;
 		statPalette = statKnown = statChunks = statBlocks = statTall = 0;
+		net.minecraft.world.TCTallWorld.statReceived = net.minecraft.world.TCTallWorld.statStored = net.minecraft.world.TCTallWorld.statLight = 0;
 		setTall(false);
 	}
 
@@ -103,6 +104,9 @@ public final class TreasureBlocksClient {
 			return;
 		}
 		net.minecraft.world.TCTallWorld.on = tall;
+		if (tall) {
+			net.minecraft.world.TCTallWorld.onAt = System.currentTimeMillis();
+		}
 		Minecraft mc = Minecraft.getMinecraft();
 		if (mc != null && mc.world != null && mc.renderGlobal != null) {
 			mc.renderGlobal.loadRenderers();
@@ -178,6 +182,7 @@ public final class TreasureBlocksClient {
 			switch (op) {
 			case OP_READY:
 				buf.readVarIntFromBuffer(); // the plugin's protocol; WORLD follows from protocol 2 on
+				net.minecraft.world.TCTallWorld.pluginAnswered = true;
 				palette.clear();
 				palette.add(null); // number 0 = keep what's there
 				ready = true;
@@ -321,6 +326,7 @@ public final class TreasureBlocksClient {
 					idx += run;
 				}
 			}
+			net.minecraft.world.TCTallWorld.statReceived++;
 			byte[] skyLight = null, blockLight = null;
 			if ((flags & 2) != 0) {
 				skyLight = new byte[2048];
@@ -346,7 +352,10 @@ public final class TreasureBlocksClient {
 		net.minecraft.world.chunk.storage.ExtendedBlockStorage sec;
 		if ((flags & 8) != 0) {
 			sec = chunk.tcSectionOrNew(sy); // light only
+			net.minecraft.world.TCTallWorld.statLight++;
 		} else {
+			chunk.tcTallReceived = true;
+			net.minecraft.world.TCTallWorld.statStored++;
 			// a whole new section: drop the old one's chests, signs ...
 			java.util.List<net.minecraft.util.math.BlockPos> gone = new ArrayList<net.minecraft.util.math.BlockPos>();
 			for (net.minecraft.util.math.BlockPos p : chunk.getTileEntityMap().keySet()) {
@@ -417,6 +426,6 @@ public final class TreasureBlocksClient {
 		}
 		return "[ViaBlocks] Treasure Client plugin connected: " + statKnown + " of " + statPalette
 				+ " block types drawn, " + statChunks + " chunks, " + statBlocks + " blocks placed" + (net.minecraft.world.TCTallWorld.on ? ", tall world on (Y -64 to 319, "
-						+ statTall + " extra sections)" : "");
+						+ statTall + " extra sections; " + net.minecraft.world.TCTallWorld.debugLine() + ")" : "");
 	}
 }

@@ -25,6 +25,53 @@ public final class TCTallWorld {
 	/** True while connected to a server that sends the extra heights. */
 	public static volatile boolean on;
 
+	/** When we joined the server, when the tall world turned on, and whether the plugin has answered. */
+	public static long joinedAt, onAt;
+	public static boolean pluginAnswered;
+	/** Counters for F3 and ".viablocks". */
+	public static int statReceived, statStored, statLight;
+
+	/** How long a player waits at most for the extra heights before falling like in vanilla. */
+	private static final long WAIT_MS = 10_000L;
+
+	/**
+	 * True while the player stands below Y 0 or above Y 255 where the plugin's blocks haven't
+	 * arrived yet: hold them still like in a chunk that hasn't loaded, instead of letting them
+	 * fall through a floor that's on its way (a 1.18+ superflat floor is at Y -64..-61).
+	 */
+	public static boolean waiting(net.minecraft.entity.Entity e) {
+		if (e == null || e.world == null || !e.world.isRemote || !extra((int) Math.floor(e.posY))) {
+			return false;
+		}
+		long now = System.currentTimeMillis();
+		if (!on) {
+			// the server may not have said yet whether it has the extra heights
+			long since = now - joinedAt;
+			if (since >= WAIT_MS) {
+				return false;
+			}
+			return since < 3000L || !pluginAnswered
+					&& net.minecraft.client.network.TCServerChannels.hasTreasurePlugin();
+		}
+		net.minecraft.world.chunk.Chunk c = e.world.getChunkProvider()
+				.getLoadedChunk(net.minecraft.util.math.MathHelper.floor(e.posX) >> 4,
+						net.minecraft.util.math.MathHelper.floor(e.posZ) >> 4);
+		if (c == null) {
+			return false; // vanilla waits for the chunk itself
+		}
+		return !c.tcTallReceived && now - Math.max(c.tcBornAt, onAt) < WAIT_MS;
+	}
+
+	/** One line for F3. */
+	public static String debugLine() {
+		if (!on) {
+			return null;
+		}
+		boolean celeritas = org.taumc.celeritas.impl.TreasureCeleritas.isActive();
+		return "Full height Y -64..319: " + statReceived + " sections received, " + statStored + " stored, "
+				+ statLight + " light updates, drawn by " + (celeritas ? "Celeritas" : "vanilla") + " renderer";
+	}
+
 	/** True for a Y the 1.12 chunk sections don't cover (below 0 or 256 and up). */
 	public static boolean extra(int y) {
 		return y < 0 || y >= 256;

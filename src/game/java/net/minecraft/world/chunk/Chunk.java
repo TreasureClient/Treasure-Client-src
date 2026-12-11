@@ -58,6 +58,9 @@ public class Chunk {
 	private final ExtendedBlockStorage[] storageArrays;
 	/** Treasure Client: sections -4..-1 and 16..19 on tall worlds (TCTallWorld); null until sent. */
 	private ExtendedBlockStorage[] tcLow, tcHigh;
+	/** Treasure Client: the plugin has sent this chunk's extra heights; when the chunk was made. */
+	public boolean tcTallReceived;
+	public final long tcBornAt = System.currentTimeMillis();
 
 	/**
 	 * Contains a 16x16 mapping on the X/Z plane of the biome ID to which each colum
@@ -996,6 +999,16 @@ public class Chunk {
 	 * arg 1 to arg 2 are fully empty (true) or not (false).
 	 */
 	public boolean getAreLevelsEmpty(int startY, int endY) {
+		if (this.tcLow != null || this.tcHigh != null) {
+			// Treasure Client: a tall world's extra sections count too
+			for (int sy = Math.max(startY, -64) >> 4, top = Math.min(endY, 319) >> 4; sy <= top; ++sy) {
+				ExtendedBlockStorage s = this.tcSection(sy);
+				if (s != NULL_BLOCK_STORAGE && !s.isEmpty()) {
+					return false;
+				}
+			}
+			return true;
+		}
 		if (startY < 0) {
 			startY = 0;
 		}
