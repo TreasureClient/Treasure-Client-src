@@ -244,7 +244,8 @@ public abstract class World implements IBlockAccess {
 	}
 
 	private boolean isOutsideBuildHeight(BlockPos pos) {
-		return pos.getY() < 0 || pos.getY() >= 256;
+		// Treasure Client: Y -64..319 on a server that sends it (TCTallWorld)
+		return pos.getY() < TCTallWorld.minY(this) || pos.getY() >= TCTallWorld.maxY(this);
 	}
 
 	/**
@@ -290,7 +291,7 @@ public abstract class World implements IBlockAccess {
 	}
 
 	private boolean isAreaLoaded(int xStart, int yStart, int zStart, int xEnd, int yEnd, int zEnd, boolean allowEmpty) {
-		if (yEnd >= 0 && yStart < 256) {
+		if (yEnd >= TCTallWorld.minY(this) && yStart < TCTallWorld.maxY(this)) {
 			xStart = xStart >> 4;
 			zStart = zStart >> 4;
 			xEnd = xEnd >> 4;
@@ -380,8 +381,9 @@ public abstract class World implements IBlockAccess {
 				if (this == net.minecraft.tcpvp.TCPractice.trackWorld) {
 					net.minecraft.tcpvp.TCPractice.changed(pos); // Treasure Client: /spawn puts it back
 				}
-				if (newState.getLightOpacity() != iblockstate.getLightOpacity()
-						|| newState.getLightValue() != iblockstate.getLightValue()) {
+				if ((newState.getLightOpacity() != iblockstate.getLightOpacity()
+						|| newState.getLightValue() != iblockstate.getLightValue())
+						&& !TCTallWorld.extra(pos.getY())) { // the server's plugin sends light there
 					if (this.tcLightBatchDepth > 0) {
 						this.tcDeferredLight.add(new BlockPos(pos.getX(), pos.getY(), pos.getZ()));
 					} else {
@@ -624,11 +626,12 @@ public abstract class World implements IBlockAccess {
 	}
 
 	public int getLight(BlockPos pos) {
-		if (pos.getY() < 0) {
+		if (pos.getY() < TCTallWorld.minY(this)) {
 			return 0;
 		} else {
-			if (pos.getY() >= 256) {
-				pos = new BlockPos(pos.getX(), 255, pos.getZ());
+			int top = TCTallWorld.maxY(this) - 1;
+			if (pos.getY() > top) {
+				pos = new BlockPos(pos.getX(), top, pos.getZ());
 			}
 
 			return this.getChunkFromBlockCoords(pos).getLightSubtracted(pos, 0);
@@ -702,8 +705,9 @@ public abstract class World implements IBlockAccess {
 	}
 
 	public int getLightFor(EnumSkyBlock type, BlockPos pos) {
-		if (pos.getY() < 0) {
-			pos = new BlockPos(pos.getX(), 0, pos.getZ());
+		int bottom = TCTallWorld.minY(this);
+		if (pos.getY() < bottom) {
+			pos = new BlockPos(pos.getX(), bottom, pos.getZ());
 		}
 
 		if (!this.isValid(pos)) {
@@ -2394,6 +2398,9 @@ public abstract class World implements IBlockAccess {
 	}
 
 	public boolean checkLightFor(EnumSkyBlock lightType, BlockPos pos) {
+		if (TCTallWorld.extra(pos.getY())) {
+			return false; // Treasure Client: below 0 / above 255 the server's plugin sends the light
+		}
 		alfheim$lightingEngine.scheduleLightUpdate(lightType, pos);
 		return true;
 	}

@@ -91,10 +91,7 @@ public class ClonedChunkSection {
 
     private static ExtendedBlockStorage getChunkSection(Chunk chunk, int y) {
         ExtendedBlockStorage section = null;
-        var storageArray = chunk.getBlockStorageArray();
-        if (y >= 0 && y < storageArray.length) {
-            section = storageArray[y];
-        }
+        section = chunk.tcSection(y); // Treasure Client: includes tall-world sections
         return section;
     }
 

@@ -1877,8 +1877,9 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 		this.fogColorRed *= f13;
 		this.fogColorGreen *= f13;
 		this.fogColorBlue *= f13;
-		double d1 = (entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * (double) partialTicks)
-				* world.provider.getVoidFogYFactor();
+		// Treasure Client: on a tall world the void starts at Y -64, so its fog does too
+		double d1 = (entity.lastTickPosY + (entity.posY - entity.lastTickPosY) * (double) partialTicks
+				- net.minecraft.world.TCTallWorld.minY(world)) * world.provider.getVoidFogYFactor();
 
 		if (entity instanceof EntityLivingBase && ((EntityLivingBase) entity).isPotionActive(MobEffects.BLINDNESS)) {
 			int i = ((EntityLivingBase) entity).getActivePotionEffect(MobEffects.BLINDNESS).getDuration();

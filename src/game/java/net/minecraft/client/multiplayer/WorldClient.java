@@ -363,7 +363,7 @@ public class WorldClient extends World implements org.embeddedt.embeddium.impl.r
 			int y = posY + (seed & m) - ((seed >>> sh) & m);
 			seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5;
 			int z = posZ + (seed & m) - ((seed >>> sh) & m);
-			if (y < 0 || y > 255) {
+			if (y < net.minecraft.world.TCTallWorld.minY(this) || y >= net.minecraft.world.TCTallWorld.maxY(this)) {
 				continue;
 			}
 			int cx = x >> 4, cz = z >> 4;
@@ -375,7 +375,7 @@ public class WorldClient extends World implements org.embeddedt.embeddium.impl.r
 			if (last == null) {
 				continue;
 			}
-			net.minecraft.world.chunk.storage.ExtendedBlockStorage sec = last.getBlockStorageArray()[y >> 4];
+			net.minecraft.world.chunk.storage.ExtendedBlockStorage sec = last.tcSection(y >> 4);
 			if (sec == Chunk.NULL_BLOCK_STORAGE) {
 				continue;
 			}
@@ -399,7 +399,7 @@ public class WorldClient extends World implements org.embeddedt.embeddium.impl.r
 		int i = p_184153_1_ + this.rand.nextInt(p_184153_4_) - this.rand.nextInt(p_184153_4_);
 		int j = p_184153_2_ + this.rand.nextInt(p_184153_4_) - this.rand.nextInt(p_184153_4_);
 		int k = p_184153_3_ + this.rand.nextInt(p_184153_4_) - this.rand.nextInt(p_184153_4_);
-		if (j < 0 || j > 255) {
+		if (j < net.minecraft.world.TCTallWorld.minY(this) || j >= net.minecraft.world.TCTallWorld.maxY(this)) {
 			return; // Treasure Client: outside the world, nothing to show (and no barrier there)
 		}
 		pos.setPos(i, j, k);

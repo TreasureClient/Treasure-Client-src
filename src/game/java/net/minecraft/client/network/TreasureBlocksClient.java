@@ -41,6 +41,25 @@ import net.minecraft.util.ResourceLocation;
  *       <li>4 BLOCKS: VarInt count, count x [int x][int y][int z][VarInt palette number].</li>
  *     </ul></li>
  * </ul>
+ *
+ * <p>Protocol 2 adds the full 1.18+ height (Y -64 to 319, see {@link net.minecraft.world.TCTallWorld}).
+ * Both sides stay compatible with protocol 1: the client adds a VarInt of flags after the
+ * hello's last field (bit 0 = "I can show the tall world"), which a protocol-1 plugin never
+ * reads; READY says protocol 2; the new messages are ones a protocol-1 client ignores, and
+ * the plugin only sends them to clients that set the flag.
+ * <ul>
+ *   <li>9 WORLD: VarInt minY, VarInt height. Sent after READY and on every world change.
+ *       The tall world is on while it reaches below 0 or above 255.</li>
+ *   <li>5 SECTIONS (zlib): VarInt raw length, then the compressed body: int chunkX, int chunkZ,
+ *       VarInt count, and per section: byte sectionY, byte flags (1 blocks, 2 sky light,
+ *       4 block light, 8 keep the blocks: light only), then if blocks: VarInt palette size,
+ *       palette entries, runs of [VarInt length][VarInt palette index] covering 4096 blocks;
+ *       then 2048 bytes of sky light and/or 2048 of block light (1.12 nibble order).
+ *       Without flags 1 and 8 the section is empty (air).</li>
+ *   <li>7 TALL BLOCKS: VarInt count, count x [int x][int y][int z][entry].</li>
+ * </ul>
+ * An entry is a VarInt tag: even = a 1.12 block state id (block id + meta &lt;&lt; 12) shifted
+ * left one bit; odd (1) = a String with a modern block state follows.
  * Blocks are placed through {@link TuffViaBlocks} (same fast path and chunk waiting).
  */
 public final class TreasureBlocksClient {
@@ -50,23 +69,44 @@ public final class TreasureBlocksClient {
 
 	public static final String DATA_CHANNEL = "treasure:blocks";
 	public static final String HELLO_CHANNEL = "treasure:hello";
-	public static final int PROTOCOL = 1;
+	public static final int PROTOCOL = 2;
+	/** Hello flag: this client can show Y -64 to 319. */
+	private static final int FLAG_TALL = 1;
 
 	private static final int OP_HELLO = 1;
 	private static final int OP_READY = 1, OP_PALETTE = 2, OP_CHUNK = 3, OP_BLOCKS = 4;
+	private static final int OP_SECTIONS = 5, OP_TALL_BLOCKS = 7, OP_WORLD = 9;
+	/** Largest unpacked SECTIONS body we accept (a full chunk with light is about 70 KB). */
+	private static final int MAX_RAW = 1 << 20;
 	/** Keep each hello message well under the 32767-byte plugin message limit. */
 	private static final int HELLO_BYTES = 24000;
 
 	/** palette number -> our block state; index 0 is unused ("keep what's there"). */
 	private static final List<IBlockState> palette = new ArrayList<IBlockState>();
 	private static boolean ready;
-	private static int statPalette, statKnown, statChunks, statBlocks;
+	private static int statPalette, statKnown, statChunks, statBlocks, statTall;
+	/** Modern block state text -> our block state, for the tall world messages. */
+	private static final java.util.HashMap<String, IBlockState> modern = new java.util.HashMap<String, IBlockState>();
 
 	/** Called on JoinGame. */
 	public static void reset() {
 		palette.clear();
+		modern.clear();
 		ready = false;
-		statPalette = statKnown = statChunks = statBlocks = 0;
+		statPalette = statKnown = statChunks = statBlocks = statTall = 0;
+		setTall(false);
+	}
+
+	/** Turns the tall world on or off; the terrain renderer is rebuilt for the new height. */
+	private static void setTall(boolean tall) {
+		if (net.minecraft.world.TCTallWorld.on == tall) {
+			return;
+		}
+		net.minecraft.world.TCTallWorld.on = tall;
+		Minecraft mc = Minecraft.getMinecraft();
+		if (mc != null && mc.world != null && mc.renderGlobal != null) {
+			mc.renderGlobal.loadRenderers();
+		}
 	}
 
 	public static boolean isReady() {
@@ -100,6 +140,7 @@ public final class TreasureBlocksClient {
 					buf.writeString(part.get(k));
 				}
 				buf.writeBoolean(i >= names.size());
+				buf.writeVarIntToBuffer(FLAG_TALL); // protocol 2; a protocol-1 plugin stops reading before this
 				nm.sendPacket(new CPacketCustomPayload(HELLO_CHANNEL, buf));
 			} while (i < names.size());
 		} catch (Throwable t) {
@@ -136,7 +177,7 @@ public final class TreasureBlocksClient {
 			int op = buf.readUnsignedByte();
 			switch (op) {
 			case OP_READY:
-				buf.readVarIntFromBuffer();
+				buf.readVarIntFromBuffer(); // the plugin's protocol; WORLD follows from protocol 2 on
 				palette.clear();
 				palette.add(null); // number 0 = keep what's there
 				ready = true;
@@ -168,6 +209,18 @@ public final class TreasureBlocksClient {
 				}
 				break;
 			}
+			case OP_WORLD: {
+				int minY = buf.readVarIntFromBuffer();
+				int height = buf.readVarIntFromBuffer();
+				setTall(minY < 0 || minY + height > 256);
+				break;
+			}
+			case OP_SECTIONS:
+				readSections(buf);
+				break;
+			case OP_TALL_BLOCKS:
+				readTallBlocks(buf);
+				break;
 			default:
 				break; // a newer server: ignore what we don't know
 			}
@@ -205,6 +258,154 @@ public final class TreasureBlocksClient {
 		}
 	}
 
+	// ---------------------------------------------------------------- tall world (protocol 2)
+
+	/** One palette entry of a tall world message. */
+	private static IBlockState entry(PacketBuffer buf) {
+		int tag = buf.readVarIntFromBuffer();
+		if ((tag & 1) == 0) {
+			return Block.getStateById(tag >>> 1);
+		}
+		String s = buf.readStringFromBuffer(1024);
+		IBlockState st = modern.get(s);
+		if (st == null) {
+			st = TuffViaBlocks.resolve("minecraft:" + s);
+			if (st == null) {
+				st = net.minecraft.init.Blocks.STONE.getDefaultState(); // shouldn't happen: we said we draw it
+			}
+			modern.put(s, st);
+		}
+		return st;
+	}
+
+	private static void readSections(PacketBuffer msg) throws java.io.IOException {
+		int rawLen = msg.readVarIntFromBuffer();
+		if (rawLen <= 0 || rawLen > MAX_RAW) {
+			return;
+		}
+		byte[] packed = new byte[msg.readableBytes()];
+		msg.readBytes(packed);
+		byte[] raw = new byte[rawLen];
+		if (net.lax1dude.eaglercraft.EaglerZLIB.inflateFull(packed, raw) != rawLen) {
+			return;
+		}
+		PacketBuffer buf = new PacketBuffer(Unpooled.wrappedBuffer(raw));
+		Minecraft mc = Minecraft.getMinecraft();
+		int cx = buf.readInt(), cz = buf.readInt();
+		int count = buf.readVarIntFromBuffer();
+		net.minecraft.world.chunk.Chunk chunk = mc.world == null ? null
+				: mc.world.getChunkProvider().getLoadedChunk(cx, cz);
+		boolean sky = mc.world != null && !mc.world.provider.getHasNoSky();
+		statChunks++;
+		for (int n = 0; n < count; n++) {
+			int sy = buf.readByte();
+			int flags = buf.readUnsignedByte();
+			IBlockState[] blocks = null;
+			if ((flags & 1) != 0) {
+				int size = buf.readVarIntFromBuffer();
+				if (size <= 0 || size > 4096) {
+					return;
+				}
+				IBlockState[] pal = new IBlockState[size];
+				for (int i = 0; i < size; i++) {
+					pal[i] = entry(buf);
+				}
+				blocks = new IBlockState[4096];
+				int idx = 0;
+				while (idx < 4096) {
+					int run = buf.readVarIntFromBuffer(), p = buf.readVarIntFromBuffer();
+					if (run <= 0 || idx + run > 4096 || p < 0 || p >= size) {
+						return; // broken data
+					}
+					java.util.Arrays.fill(blocks, idx, idx + run, pal[p]);
+					idx += run;
+				}
+			}
+			byte[] skyLight = null, blockLight = null;
+			if ((flags & 2) != 0) {
+				skyLight = new byte[2048];
+				buf.readBytes(skyLight);
+			}
+			if ((flags & 4) != 0) {
+				blockLight = new byte[2048];
+				buf.readBytes(blockLight);
+			}
+			if (chunk == null || chunk.isEmpty() || !net.minecraft.world.TCTallWorld.on
+					|| !net.minecraft.world.TCTallWorld.extra(sy << 4)
+					|| sy < net.minecraft.world.TCTallWorld.MIN_SECTION
+					|| sy >= net.minecraft.world.TCTallWorld.MAX_SECTION) {
+				continue; // not loaded here (any more), or not a tall-world section
+			}
+			placeSection(mc, chunk, sy, flags, blocks, sky ? skyLight : null, blockLight, sky);
+		}
+	}
+
+	private static void placeSection(Minecraft mc, net.minecraft.world.chunk.Chunk chunk, int sy, int flags,
+			IBlockState[] blocks, byte[] skyLight, byte[] blockLight, boolean sky) {
+		int x0 = chunk.xPosition << 4, y0 = sy << 4, z0 = chunk.zPosition << 4;
+		net.minecraft.world.chunk.storage.ExtendedBlockStorage sec;
+		if ((flags & 8) != 0) {
+			sec = chunk.tcSectionOrNew(sy); // light only
+		} else {
+			// a whole new section: drop the old one's chests, signs ...
+			java.util.List<net.minecraft.util.math.BlockPos> gone = new ArrayList<net.minecraft.util.math.BlockPos>();
+			for (net.minecraft.util.math.BlockPos p : chunk.getTileEntityMap().keySet()) {
+				if (p.getY() >> 4 == sy) {
+					gone.add(p);
+				}
+			}
+			for (int i = 0; i < gone.size(); i++) {
+				mc.world.removeTileEntity(gone.get(i));
+			}
+			sec = new net.minecraft.world.chunk.storage.ExtendedBlockStorage(y0, sky);
+			if (sky && sy >= 16) {
+				java.util.Arrays.fill(sec.getSkylightArray().getData(), (byte) 0xFF);
+			}
+			if (blocks != null) {
+				for (int k = 0; k < 4096; k++) {
+					IBlockState st = blocks[k];
+					if (st != null && st.getBlock() != net.minecraft.init.Blocks.AIR) {
+						sec.set(k & 15, k >> 8, (k >> 4) & 15, st);
+					}
+				}
+			}
+			chunk.tcSetSection(sy, sec);
+			if (blocks != null) {
+				for (int k = 0; k < 4096; k++) {
+					IBlockState st = blocks[k];
+					if (st != null && st.getBlock() instanceof net.minecraft.block.ITileEntityProvider) {
+						chunk.tcEnsureTileEntity(new net.minecraft.util.math.BlockPos(x0 + (k & 15), y0 + (k >> 8),
+								z0 + ((k >> 4) & 15)), st);
+					}
+				}
+			}
+			statTall++;
+		}
+		if (skyLight != null) {
+			sec.setSkylightArray(new net.minecraft.world.chunk.NibbleArray(skyLight));
+		}
+		if (blockLight != null) {
+			sec.setBlocklightArray(new net.minecraft.world.chunk.NibbleArray(blockLight));
+		}
+		// redraw this section and its neighbours (their faces and light touch it)
+		mc.renderGlobal.markBlockRangeForRenderUpdate(x0 - 1, y0 - 1, z0 - 1, x0 + 16, y0 + 16, z0 + 16);
+	}
+
+	private static void readTallBlocks(PacketBuffer buf) {
+		Minecraft mc = Minecraft.getMinecraft();
+		int n = buf.readVarIntFromBuffer();
+		for (int i = 0; i < n; i++) {
+			int x = buf.readInt(), y = buf.readInt(), z = buf.readInt();
+			IBlockState st = entry(buf);
+			if (mc.world == null || st == null || !net.minecraft.world.TCTallWorld.on
+					|| mc.world.getChunkProvider().getLoadedChunk(x >> 4, z >> 4) == null) {
+				continue;
+			}
+			mc.world.invalidateRegionAndSetBlock(new net.minecraft.util.math.BlockPos(x, y, z), st);
+			statBlocks++;
+		}
+	}
+
 	private static IBlockState state(int id) {
 		return id > 0 && id < palette.size() ? palette.get(id) : null;
 	}
@@ -215,6 +416,7 @@ public final class TreasureBlocksClient {
 			return null;
 		}
 		return "[ViaBlocks] Treasure Client plugin connected: " + statKnown + " of " + statPalette
-				+ " block types drawn, " + statChunks + " chunks, " + statBlocks + " blocks placed";
+				+ " block types drawn, " + statChunks + " chunks, " + statBlocks + " blocks placed" + (net.minecraft.world.TCTallWorld.on ? ", tall world on (Y -64 to 319, "
+						+ statTall + " extra sections)" : "");
 	}
 }
