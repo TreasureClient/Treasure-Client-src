@@ -38,7 +38,9 @@ public class VintageRenderSectionManager extends RenderSectionManager {
     }
 
     public static VintageRenderSectionManager create(ChunkVertexType vertexType, WorldClient world, int renderDistance, CommandList commandList) {
-        return new VintageRenderSectionManager(VintageRenderPassConfigurationBuilder.build(vertexType), world, renderDistance, commandList, 0, 16);
+        // Treasure Client: sections -4..19 on a tall world (TCTallWorld)
+        boolean tall = net.minecraft.world.TCTallWorld.on;
+        return new VintageRenderSectionManager(VintageRenderPassConfigurationBuilder.build(vertexType), world, renderDistance, commandList, tall ? net.minecraft.world.TCTallWorld.MIN_SECTION : 0, tall ? net.minecraft.world.TCTallWorld.MAX_SECTION : 16);
     }
 
     @Override
@@ -85,11 +87,8 @@ public class VintageRenderSectionManager extends RenderSectionManager {
         if (chunk.isEmpty()) {
             return true;
         }
-        var array = chunk.getBlockStorageArray();
-        if (y < 0 || y >= array.length) {
-            return true;
-        }
-        return array[y] == Chunk.NULL_BLOCK_STORAGE || array[y].isEmpty();
+        var section = chunk.tcSection(y); // Treasure Client: includes tall-world sections
+        return section == Chunk.NULL_BLOCK_STORAGE || section.isEmpty();
     }
 
     @Override

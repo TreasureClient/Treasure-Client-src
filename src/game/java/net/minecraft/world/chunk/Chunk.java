@@ -56,6 +56,8 @@ public class Chunk {
 	 * stacked vertically.
 	 */
 	private final ExtendedBlockStorage[] storageArrays;
+	/** Treasure Client: sections -4..-1 and 16..19 on tall worlds (TCTallWorld); null until sent. */
+	private ExtendedBlockStorage[] tcLow, tcHigh;
 
 	/**
 	 * Contains a 16x16 mapping on the X/Z plane of the biome ID to which each colum
@@ -440,6 +442,11 @@ public class Chunk {
 					if (extendedblockstorage != NULL_BLOCK_STORAGE) {
 						return extendedblockstorage.get(x & 15, y & 15, z & 15);
 					}
+				} else if (this.tcLow != null || this.tcHigh != null) {
+					ExtendedBlockStorage s = this.tcSection(y >> 4);
+					if (s != null) {
+						return s.get(x & 15, y & 15, z & 15);
+					}
 				}
 
 				return Blocks.AIR.getDefaultState();
@@ -461,6 +468,9 @@ public class Chunk {
 		int i = pos.x & 15;
 		int j = pos.y;
 		int k = pos.z & 15;
+		if (j < 0 || j >= 256) {
+			return this.tcSetExtra(pos, state);
+		}
 		int l = k << 4 | i;
 		if (j >= this.precipitationHeightMap[l] - 1) {
 			this.precipitationHeightMap[l] = -999;
@@ -549,6 +559,17 @@ public class Chunk {
 		int j = pos.x & 15;
 		int k = pos.y;
 		int l = pos.z & 15;
+		if (k < 0 || k >= 256) {
+			ExtendedBlockStorage s = this.tcSection(k >> 4);
+			if (s != null) {
+				if (p_177431_1_ == EnumSkyBlock.SKY && s.getSkylightArray() != null) {
+					s.setExtSkylightValue(j, k & 15, l, value);
+				} else if (p_177431_1_ == EnumSkyBlock.BLOCK) {
+					s.setExtBlocklightValue(j, k & 15, l, value);
+				}
+			}
+			return;
+		}
 		ExtendedBlockStorage extendedblockstorage = this.storageArrays[k >> 4];
 		if (extendedblockstorage == null) {
 			extendedblockstorage = this.storageArrays[k >> 4] = new ExtendedBlockStorage(k >> 4 << 4,
@@ -571,6 +592,10 @@ public class Chunk {
 		int j = pos.x & 15;
 		int k = pos.y;
 		int l = pos.z & 15;
+		if (k < 0 || k >= 256) {
+			int sky = this.worldObj.provider.getHasNoSky() ? 0 : this.tcLight(EnumSkyBlock.SKY, j, k, l);
+			return Math.max(sky - amount, this.tcLight(EnumSkyBlock.BLOCK, j, k, l));
+		}
 		ExtendedBlockStorage extendedblockstorage = this.storageArrays[k >> 4];
 		if (extendedblockstorage == null) {
 			return !this.worldObj.provider.getHasNoSky() && amount < EnumSkyBlock.SKY.defaultLightValue
@@ -1565,6 +1590,13 @@ public class Chunk {
 		final int y = blockPos.y;
 		final int z = blockPos.z & 15;
 
+		if (y < 0 || y >= 256) {
+			if (lightType == EnumSkyBlock.SKY && worldObj.provider.getHasNoSky()) {
+				return 0;
+			}
+			return (byte) tcLight(lightType, x, y, z);
+		}
+
 		final ExtendedBlockStorage extendedblockstorage = storageArrays[y >> 4];
 
 		if (extendedblockstorage == null)
@@ -1574,5 +1606,111 @@ public class Chunk {
 		else
 			return lightType == EnumSkyBlock.BLOCK ? (byte) extendedblockstorage.getExtBlocklightValue(x, y & 15, z)
 					: (byte) lightType.defaultLightValue;
+	}
+	// ---------------------------------------------------------------- Treasure Client: tall worlds
+
+	/**
+	 * The section at section-Y {@code sy}: the normal 0..15, plus -4..-1 and 16..19 on a tall
+	 * world (TCTallWorld). Null when there is none.
+	 */
+	public ExtendedBlockStorage tcSection(int sy) {
+		if (sy >= 0 && sy < 16) {
+			return this.storageArrays[sy];
+		}
+		if (sy >= -4 && sy < 0) {
+			return this.tcLow == null ? null : this.tcLow[sy + 4];
+		}
+		if (sy >= 16 && sy < 20) {
+			return this.tcHigh == null ? null : this.tcHigh[sy - 16];
+		}
+		return null;
+	}
+
+	/** Stores an extra section (-4..-1 or 16..19). */
+	public void tcSetSection(int sy, ExtendedBlockStorage s) {
+		if (sy >= -4 && sy < 0) {
+			if (this.tcLow == null) {
+				this.tcLow = new ExtendedBlockStorage[4];
+			}
+			this.tcLow[sy + 4] = s;
+		} else if (sy >= 16 && sy < 20) {
+			if (this.tcHigh == null) {
+				this.tcHigh = new ExtendedBlockStorage[4];
+			}
+			this.tcHigh[sy - 16] = s;
+		}
+	}
+
+	/** An extra section, made empty (sky light from above full, below none) if it isn't there yet. */
+	public ExtendedBlockStorage tcSectionOrNew(int sy) {
+		ExtendedBlockStorage s = this.tcSection(sy);
+		if (s == null && (sy >= -4 && sy < 0 || sy >= 16 && sy < 20)) {
+			boolean sky = !this.worldObj.provider.getHasNoSky();
+			s = new ExtendedBlockStorage(sy << 4, sky);
+			if (sky && sy >= 16) {
+				NibbleArray a = s.getSkylightArray();
+				byte[] d = a.getData();
+				java.util.Arrays.fill(d, (byte) 0xFF);
+			}
+			this.tcSetSection(sy, s);
+		}
+		return s;
+	}
+
+	/** Light at an extra Y (local x/z). */
+	private int tcLight(EnumSkyBlock type, int x, int y, int z) {
+		ExtendedBlockStorage s = this.tcSection(y >> 4);
+		if (s == null) {
+			// nothing sent there: open sky above the world, darkness below it
+			return type == EnumSkyBlock.SKY && y >= 256 ? 15 : 0;
+		}
+		if (type == EnumSkyBlock.SKY) {
+			return s.getSkylightArray() == null ? 0 : s.getExtSkylightValue(x, y & 15, z);
+		}
+		return s.getExtBlocklightValue(x, y & 15, z);
+	}
+
+	/** setBlockState for an extra Y: no height map or light work (the plugin sends light). */
+	@Nullable
+	private IBlockState tcSetExtra(BlockPos pos, IBlockState state) {
+		int sy = pos.y >> 4;
+		if (sy < -4 || sy >= 20) {
+			return null;
+		}
+		ExtendedBlockStorage s = this.tcSection(sy);
+		IBlockState old = s == null ? Blocks.AIR.getDefaultState() : s.get(pos.x & 15, pos.y & 15, pos.z & 15);
+		if (old == state) {
+			return null;
+		}
+		if (s == null) {
+			if (state.getBlock() == Blocks.AIR) {
+				return null;
+			}
+			s = this.tcSectionOrNew(sy);
+		}
+		s.set(pos.x & 15, pos.y & 15, pos.z & 15, state);
+		if (old.getBlock() != state.getBlock() && old.getBlock() instanceof ITileEntityProvider) {
+			this.worldObj.removeTileEntity(pos);
+		}
+		this.tcEnsureTileEntity(pos, state);
+		this.isModified = true;
+		return old;
+	}
+
+	/** Chests, signs, beds ... draw through a tile entity: make one like vanilla setBlockState does. */
+	public void tcEnsureTileEntity(BlockPos pos, IBlockState state) {
+		Block block = state.getBlock();
+		if (block instanceof ITileEntityProvider) {
+			TileEntity te = this.getTileEntity(pos, Chunk.EnumCreateEntityType.CHECK);
+			if (te == null) {
+				te = ((ITileEntityProvider) block).createNewTileEntity(this.worldObj, block.getMetaFromState(state));
+				if (te != null) {
+					this.worldObj.setTileEntity(pos, te);
+				}
+			}
+			if (te != null) {
+				te.updateContainingBlockInfo();
+			}
+		}
 	}
 }

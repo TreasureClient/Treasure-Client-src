@@ -582,7 +582,7 @@ public abstract class Entity implements ICommandSender {
 			this.fallDistance *= 0.5F;
 		}
 
-		if (this.posY < -64.0D) {
+		if (this.posY < -64.0D + net.minecraft.world.TCTallWorld.minY(this.world)) { // Treasure Client: -128 on a tall world
 			this.kill();
 		}
 

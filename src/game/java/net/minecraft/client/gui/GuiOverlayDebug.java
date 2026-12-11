@@ -212,7 +212,8 @@ public class GuiOverlayDebug extends Gui {
 			if (this.mc.world != null) {
 				Chunk chunk = this.mc.world.getChunkFromBlockCoords(blockpos);
 
-				if (this.mc.world.isBlockLoaded(blockpos) && blockpos.getY() >= 0 && blockpos.getY() < 256) {
+				if (this.mc.world.isBlockLoaded(blockpos) && blockpos.getY() >= net.minecraft.world.TCTallWorld.minY(this.mc.world)
+						&& blockpos.getY() < net.minecraft.world.TCTallWorld.maxY(this.mc.world)) { // Treasure Client: tall worlds
 					if (!chunk.isEmpty()) {
 						list.add("Biome: " + chunk.getBiome(blockpos, this.mc.world.getBiomeProvider()).getBiomeName());
 						list.add("Light: " + chunk.getLightSubtracted(blockpos, 0) + " ("
