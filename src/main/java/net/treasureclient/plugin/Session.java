@@ -42,6 +42,9 @@ final class Session {
 	/** Chunks this player has (chunk key), so light and block updates elsewhere are skipped. */
 	final java.util.Set<Long> loaded = java.util.concurrent.ConcurrentHashMap.newKeySet();
 	final Tall.Queue tallQueue = new Tall.Queue();
+	/** The player's world from Bukkit (always right; the main thread keeps it current). */
+	volatile int bukkitMin, bukkitHeight = -1;
+	private volatile boolean warnedHeight;
 	volatile int statTall;
 	private final Set<String> incoming = new HashSet<>();
 
@@ -78,6 +81,32 @@ final class Session {
 		send(new Wire().u8(OP_READY).varInt(TreasurePlugin.PROTOCOL));
 		ready = true;
 		sendWorld();
+	}
+
+	/**
+	 * The section number of a chunk packet's first section, from how many sections it has.
+	 * Bukkit's world height is used when it matches (PacketEvents' dimension data can be wrong
+	 * behind a proxy, which put everything 64 blocks off), otherwise PacketEvents'. Integer.MIN_VALUE
+	 * if neither matches (then nothing is sent for that chunk rather than something misplaced).
+	 */
+	int firstSection(int sections) {
+		int h = sections << 4;
+		if (bukkitHeight == h) {
+			if (!warnedHeight && user.getMinWorldHeight() != bukkitMin && user.getTotalWorldHeight() == h) {
+				warnedHeight = true;
+				plugin.getLogger().warning("PacketEvents says " + name + "'s world starts at Y " + user.getMinWorldHeight()
+						+ ", the server says Y " + bukkitMin + ". Using the server's.");
+			}
+			return bukkitMin >> 4;
+		}
+		if (user.getTotalWorldHeight() == h) return user.getMinWorldHeight() >> 4;
+		return Integer.MIN_VALUE;
+	}
+
+	/** Sections in the player's current world (for light updates, which don't say). */
+	int sectionCount() {
+		int h = bukkitHeight > 0 ? bukkitHeight : user.getTotalWorldHeight();
+		return h >> 4;
 	}
 
 	static long key(int cx, int cz) {

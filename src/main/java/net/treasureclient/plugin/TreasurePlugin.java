@@ -65,6 +65,13 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 		getServer().getMessenger().registerIncomingPluginChannel(this, HELLO_CHANNEL, this);
 		getServer().getPluginManager().registerEvents(this, this);
 		PacketEvents.getAPI().getEventManager().registerListener(new PacketHandler(this), PacketListenerPriority.MONITOR);
+		// keep each Treasure Client player's world height from Bukkit current (cheap: a few players, once a second)
+		getServer().getScheduler().runTaskTimer(this, () -> {
+			for (Session s : sessions.values()) {
+				Player p = getServer().getPlayer(s.uuid);
+				if (p != null) noteWorld(s, p.getWorld());
+			}
+		}, 20L, 20L);
 		getLogger().info("Ready: Treasure Client players will see modern blocks and the full Y -64 to 319 world.");
 	}
 
@@ -84,6 +91,17 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 
 	void debug(String msg) {
 		if (debug) getLogger().info(msg);
+	}
+
+	static void noteWorld(Session s, World w) {
+		s.bukkitMin = w.getMinHeight();
+		s.bukkitHeight = w.getMaxHeight() - w.getMinHeight();
+	}
+
+	@EventHandler
+	public void onWorldChange(org.bukkit.event.player.PlayerChangedWorldEvent e) {
+		Session s = sessions.get(e.getPlayer().getUniqueId());
+		if (s != null) noteWorld(s, e.getPlayer().getWorld());
 	}
 
 	@EventHandler
@@ -117,6 +135,7 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 			}
 			s.clientProtocol = protocol;
 			s.tallClient = (flags & FLAG_TALL) != 0;
+			noteWorld(s, player.getWorld());
 			if (!s.addHello(list, last)) return;
 
 			Session ready = s;
@@ -285,7 +304,9 @@ public final class TreasurePlugin extends JavaPlugin implements Listener, Plugin
 					+ ", can draw " + s.drawable.size() + " block types, palette " + s.statPalette
 					+ ", chunks " + s.statChunks + ", single blocks " + s.statBlocks
 					+ (s.tallClient ? ", full height " + (s.tallWorld ? "on (" + s.statTall + " chunks)" : "off in this world")
-							: ", normal height (older client)"));
+							: ", normal height (older client)")
+					+ "; world Y " + s.bukkitMin + " to " + (s.bukkitMin + s.bukkitHeight - 1) + " (PacketEvents: "
+					+ s.user.getMinWorldHeight() + ", " + s.user.getTotalWorldHeight() + " high)");
 		}
 		return true;
 	}

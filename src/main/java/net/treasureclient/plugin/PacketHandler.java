@@ -106,7 +106,11 @@ final class PacketHandler implements PacketListener {
 		Column col = w.getColumn();
 		BaseChunk[] chunks = col.getChunks();
 		if (chunks == null) return;
-		int firstSection = event.getUser().getMinWorldHeight() >> 4;
+		int firstSection = s.firstSection(chunks.length);
+		if (firstSection == Integer.MIN_VALUE) {
+			plugin.debug("Chunk with " + chunks.length + " sections doesn't match " + s.name + "'s world; skipped.");
+			return;
+		}
 		int cx = col.getX(), cz = col.getZ();
 
 		// Y 0..255: modern blocks on top of what ViaBackwards sent (protocol 1)
@@ -176,12 +180,13 @@ final class PacketHandler implements PacketListener {
 		LightData ld = w.getLightData();
 		if (ld == null) return;
 		int cx = w.getX(), cz = w.getZ();
-		int firstSection = event.getUser().getMinWorldHeight() >> 4;
+		int sections = s.sectionCount();
+		int firstSection = s.firstSection(sections);
+		if (firstSection == Integer.MIN_VALUE) return;
 		int gen = s.worldGen;
 		event.getTasksAfterSend().add(() -> s.tallQueue.submit(() -> {
 			if (s.worldGen != gen || !s.loaded.contains(Session.key(cx, cz))) return;
 			List<Wire> parts = new ArrayList<>();
-			int sections = event.getUser().getTotalWorldHeight() >> 4;
 			for (int i = 0; i < sections; i++) {
 				int sy = firstSection + i;
 				if (!Tall.tallSection(sy)) continue;
