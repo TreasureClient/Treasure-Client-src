@@ -512,6 +512,64 @@ public final class ViaItemRemap {
 	/** NBT key on a swapped item: (server's item id << 16) | its metadata. Never sent to the server. */
 	public static final String ORIG_TAG = "TCViaOrig";
 
+	/**
+	 * The Minecraft 1.21.11 id ("cherry_planks") of one of our modern items, or null when it isn't ours
+	 * or 1.21.11 doesn't have it. Looked up in our own lists: the registry can miss our high ids.
+	 */
+	public static String modernId(Item item) {
+		String n = null;
+		if (item instanceof ItemBlock) {
+			n = blockName(((ItemBlock) item).getBlock());
+		} else if (item != null) {
+			for (int i = 0; i < ViaItems.ITEMS.length; i++) {
+				if (ViaItems.ITEMS[i] == item) {
+					n = ViaItems.NAMES[i];
+					break;
+				}
+			}
+		}
+		if (n == null) {
+			return null;
+		}
+		// the two plants whose item has another name than the block
+		if (n.equals("sweet_berry_bush")) return "sweet_berries";
+		if (n.equals("cave_vines")) return "glow_berries";
+		// newer than 1.21.11, or only a picture of a filled map
+		if (n.contains("sulfur") || n.contains("cinnabar") || n.contains("poplar") || n.endsWith("_cushion")
+				|| n.endsWith("_map") || n.equals("music_disc_bounce")) {
+			return null;
+		}
+		return n;
+	}
+
+	/** The name of one of our modern blocks (a double slab gives its slab), or null. */
+	private static String blockName(net.minecraft.block.Block b) {
+		String n = find(b, net.minecraft.block.ViaBlocks.BLOCKS, net.minecraft.block.ViaBlocks.NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.SLAB_HALF, net.minecraft.block.ViaBlocks.SLAB_NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.SLAB_DOUBLE, net.minecraft.block.ViaBlocks.SLAB_NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.STAIRS, net.minecraft.block.ViaBlocks.STAIR_NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.WALLS, net.minecraft.block.ViaBlocks.WALL_NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.TRAPDOORS, net.minecraft.block.ViaBlocks.TRAPDOOR_NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.CROSS, net.minecraft.block.ViaBlocks.CROSS_NAMES);
+		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.EXTRA, net.minecraft.block.ViaBlocks.EXTRA_NAMES);
+		return n;
+	}
+
+	private static String find(net.minecraft.block.Block b, net.minecraft.block.Block[] blocks, String[] names) {
+		for (int i = 0; i < blocks.length; i++) {
+			if (blocks[i] == b && b != null) {
+				return names[i];
+			}
+		}
+		return null;
+	}
+
+	/** Pick block on a modern block that has no block item of its own (pink petals, pointed dripstone...). */
+	public static ItemStack pick(net.minecraft.block.Block b) {
+		Item it = ViaItems.getByName(blockName(b));
+		return it == null ? ItemStack.field_190927_a : new ItemStack(it);
+	}
+
 	/** Lowercase, without § formatting codes, trimmed. */
 	private static String clean(String s) {
 		StringBuilder b = new StringBuilder(s.length());
