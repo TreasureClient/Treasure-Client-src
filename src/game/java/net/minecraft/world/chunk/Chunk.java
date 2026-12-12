@@ -1626,6 +1626,15 @@ public class Chunk {
 	 * The section at section-Y {@code sy}: the normal 0..15, plus -4..-1 and 16..19 on a tall
 	 * world (TCTallWorld). Null when there is none.
 	 */
+	/** The server sent this chunk again: keep the old one's full-height sections (the 1.12 packet has none). */
+	public void tcTakeTall(Chunk old) {
+		if (old != null && (old.tcLow != null || old.tcHigh != null)) {
+			this.tcLow = old.tcLow;
+			this.tcHigh = old.tcHigh;
+			this.tcTallReceived = old.tcTallReceived;
+		}
+	}
+
 	public ExtendedBlockStorage tcSection(int sy) {
 		if (sy >= 0 && sy < 16) {
 			return this.storageArrays[sy];

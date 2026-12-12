@@ -893,6 +893,7 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient {
 		t1 = net.lax1dude.eaglercraft.EagRuntime.nanoTime(); ck[4] = t1 - t0; t0 = t1;
 		// Treasure Client — TuffX+ ViaBlocks: modern blocks for this chunk
 		TuffViaBlocks.onChunkLoaded(packetIn.getChunkX(), packetIn.getChunkZ());
+		TreasureBlocksClient.onChunkLoaded(packetIn.getChunkX(), packetIn.getChunkZ()); // full-height sections that came first
 		TuffViaBlocks.handleTrailer(packetIn.tuffTrailer);
 		ck[5] = net.lax1dude.eaglercraft.EagRuntime.nanoTime() - t0;
 		net.minecraft.client.TCLagMonitor.chunkLoad(ck);

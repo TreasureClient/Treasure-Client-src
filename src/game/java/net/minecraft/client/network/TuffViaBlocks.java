@@ -102,7 +102,7 @@ public final class TuffViaBlocks {
 			byte[] reg = (DATA_CHANNEL + "\u0000" + HANDSHAKE_CHANNEL)
 					.getBytes(java.nio.charset.StandardCharsets.UTF_8);
 			nm.sendPacket(new CPacketCustomPayload(REGISTER_CHANNEL,
-					new PacketBuffer(Unpooled.wrappedBuffer(reg))));
+					new PacketBuffer(Unpooled.wrappedBuffer(reg).writerIndex(reg.length))));
 			PacketBuffer hs = new PacketBuffer(Unpooled.buffer());
 			hs.writeByte(1);
 			nm.sendPacket(new CPacketCustomPayload(HANDSHAKE_CHANNEL, hs));
@@ -137,7 +137,8 @@ public final class TuffViaBlocks {
 		}
 		statTrailers++;
 		try {
-			PacketBuffer buf = new PacketBuffer(Unpooled.wrappedBuffer(extra));
+			// Eaglercraft's wrappedBuffer leaves the write position at 0 (the buffer looks empty)
+			PacketBuffer buf = new PacketBuffer(Unpooled.wrappedBuffer(extra).writerIndex(extra.length));
 			while (buf.readableBytes() >= 2) {
 				if (buf.readableBytes() >= 8 && buf.getInt(buf.readerIndex()) == Y0_MAGIC) {
 					buf.skipBytes(4);
