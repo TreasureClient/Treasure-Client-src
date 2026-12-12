@@ -146,6 +146,8 @@ public final class Mods {
         add("noParticles", "No Particles", "Disable all particles for more FPS", "perf");
 
         // ---- Misc ----
+        ALL.add(new ModDef("clickFix", "Click Fix", "Right clicks made just after or during a left click still count (webs, crystals, blocks). Minecraft drops them while it thinks you're mining",
+            "misc", "clickFix", true, List.of()));
         add("toggleSprint", "Toggle Sprint", "Sprint key flips ON (tap W to sprint) / OFF (vanilla)", "misc",
             new Toggle("sprintStatus", "Show Sprint on the HUD", false));
         add("toggleSneak", "Toggle Sneak", "Sneak key flips ON (stay sneaking) / OFF (vanilla)", "misc",
@@ -180,5 +182,5 @@ public final class Mods {
         "fps", "ping", "fpsGraph", "perfMonitor", "fullbright", "noHurtCam", "dynfov", "tntTimer", "crosshair", "hitboxes",
         "tAnim", "oldAnim", "hitColorOn", "tierTagger", "lowFire", "lowShield", "smallTotem", "zoom", "perfpack",
         "noParticles", "pauseUnfocused", "dynResOn", "toggleSprint", "toggleSneak", "via", "autoGG", "autoLogin", "pwHide",
-        "guiAnim", "_gear", "_search", "clock", "cooldowns", "chatTweaks", "timeChanger");
+        "guiAnim", "_gear", "_search", "clock", "cooldowns", "chatTweaks", "timeChanger", "clickFix");
 }

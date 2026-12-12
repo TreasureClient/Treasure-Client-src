@@ -100,6 +100,8 @@ public final class TCCosmetics {
 		private String[] akParts, hkParts, bkParts;
 		/** Their theme colour (0xRRGGBB), or -1 = yours, live. */
 		public int acc = -1;
+		/** When they last shared it (minutes since 1970), or -1 if not stamped (an older version). */
+		public long seen = -1L;
 
 		public boolean hasCape() {
 			return !"none".equals(cape) && TCCapeArt.known(capeArtId());
@@ -248,6 +250,14 @@ public final class TCCosmetics {
 		case "bk": if (!validBk(v)) return false; l.bk = v; return true;
 		case "as": case "asize": if (indexOf(SIZES, v) < 0) return false; l.auraSize = v; return true;
 		case "sp": case "aspeed": if (indexOf(SPEEDS, v) < 0) return false; l.auraSpeed = v; return true;
+		case "ts":
+			if (!withAccent || v.length() > 12) return false;
+			try {
+				l.seen = Long.parseLong(v);
+				return true;
+			} catch (NumberFormatException e) {
+				return false;
+			}
 		case "acc":
 			if (!withAccent || v.length() != 6) return false;
 			try {
@@ -339,7 +349,25 @@ public final class TCCosmetics {
 			o.askedAt = now;
 			PENDING.add(name);
 		}
-		return o.look;
+		return fresh(o.look, nowMinutes()) ? o.look : null;
+	}
+
+	/**
+	 * A shared look carries "ts=" (when it was last shared, in minutes since 1970), the same as the
+	 * browser editions. While you play, your look is shared again this often, to say you're still here.
+	 */
+	static final long HEARTBEAT_MIN = 10L;
+	/** A look not shared again for this long belongs to someone who left Treasure Client: not drawn. */
+	static final long FRESH_MIN = 25L;
+
+	static long nowMinutes() {
+		return System.currentTimeMillis() / 60_000L;
+	}
+
+	/** True if a shared look was stamped recently (its owner is still on Treasure Client). */
+	static boolean fresh(Look l, long nowMin) {
+		// a little slack for clocks that are a bit ahead
+		return l != null && l.seen >= 0L && nowMin - l.seen <= FRESH_MIN && l.seen - nowMin <= 60L;
 	}
 
 	/** Your name, the one other players see (never anything secret: just the account's name). */

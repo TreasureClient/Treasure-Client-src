@@ -1,6 +1,7 @@
 # Treasure Client for Minecraft (Fabric)
 
-Treasure Client as a Fabric mod for real Minecraft: the 1.5 main menu, the Mod Menu with themes and
+Treasure Client as a Fabric mod for real Minecraft: the main menu, world and server
+lists, the Mod Menu with themes and
 backgrounds, HUD mods, cosmetics and a Mods list.
 
 ## Download
@@ -10,11 +11,11 @@ Ready-made jars are in [`builds/`](builds). Pick the one for your Minecraft vers
 
 | Minecraft | Jar |
 |---|---|
-| 1.21.11 | `treasure-client-1.5.1+1.21.11.jar` |
-| 26.1 | `treasure-client-1.5.1+26.1.jar` |
-| 26.1.2 | `treasure-client-1.5.1+26.1.2.jar` |
-| 26.2 | `treasure-client-1.5.1+26.2.jar` |
-| 26.3 | `treasure-client-1.5.1+26.3.jar` |
+| 1.21.11 | `treasure-client-1.6.0+1.21.11.jar` |
+| 26.1 | `treasure-client-1.6.0+26.1.jar` |
+| 26.1.2 | `treasure-client-1.6.0+26.1.2.jar` |
+| 26.2 | `treasure-client-1.6.0+26.2.jar` |
+| 26.3 | `treasure-client-1.6.0+26.3.jar` |
 
 These builds are a beta and haven't been tested much yet.
 

@@ -1,4 +1,4 @@
-Treasure Pack 1.1.0 for Minecraft 1.21.11 (Fabric Loader 0.20.1)
+Treasure Pack 1.1.1 for Minecraft 1.21.11 (Fabric Loader 0.20.1)
 
 Performance (32):
   async-pack-scan                  0.2.14                                   beta
@@ -8,13 +8,13 @@ Performance (32):
   c2me-fabric                      0.3.6.0.0                                release
   clumps                           29.0.0.1                                 release
   dynamic-fps                      3.11.6                                   release
-  entityculling                    1.12.2                                   release
-  fast-ip-ping                     v1.0.12-mc1.21.11-fabric                 release
+  entityculling                    1.12.3                                   release
+  fast-ip-ping                     v1.0.13-mc1.21.11-fabric                 release
   fastquit                         3.1.3+mc1.21.11                          release
   ferrite-core                     8.2.0-fabric                             release
   forcecloseworldloadingscreen     2.3.4                                    release
   immediatelyfast                  1.14.3+1.21.11-fabric                    release
-  ixeris                           4.6.11+1.21.11-fabric                    release
+  ixeris                           4.7.0+1.21.11-fabric                     release
   krypton                          0.2.10                                   release
   ksyxis                           1.4.6                                    release
   language-reload                  1.7.7+1.21.11                            release
@@ -29,8 +29,8 @@ Performance (32):
   rsls                             1.1.18                                   release
   scalablelux                      0.1.6+fabric.c25518a                     release
   serverpingerfixer                1.0.6                                    release
-  sodium                           mc1.21.11-0.8.14-fabric                  release
-  sodium-extra                     mc1.21.11-0.9.5+fabric                   release
+  sodium                           mc1.21.11-0.8.15-fabric                  release
+  sodium-extra                     mc1.21.11-0.9.6+fabric                   release
   structure-layout-optimizer       1.1.5+1.21.11-fabric                     release
   zfastnoise                       1.1.2+1.21.11                            release
 
@@ -44,7 +44,7 @@ Quality of life (12):
   mouse-tweaks                     1.21.11-2.30-fabric                      release
   no-chat-reports                  Fabric-MC1.21.11-v2.18.3                 release
   notenoughcrashes                 4.4.9+1.21.11-fabric                     release
-  reeses-sodium-options            mc1.21.11-2.2.4+fabric                   release
+  reeses-sodium-options            mc1.21.11-2.2.9+fabric                   release
   searchables                      1.0.4                                    release
   shulkerboxtooltip                5.2.16+1.21.11-fabric                    release
 

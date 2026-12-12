@@ -20,8 +20,8 @@ import hashlib, io, json, os, re, shutil, sys, tempfile, time, urllib.parse, url
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VERSIONS = ["1.21.11", "26.1", "26.1.2", "26.2", "26.3"]
-PACK_VERSION = "1.1.0"
-TC_VERSION = "1.5.1"
+PACK_VERSION = "1.1.1"
+TC_VERSION = "1.6.0"
 UA = "treasure-pack-builder/1.0"
 API = "https://api.modrinth.com/v2"
 OUT = os.path.join(ROOT, "builds", "pack")
@@ -65,6 +65,8 @@ def project(pid):
     return _projects[pid]
 
 
+# Mods that clash with another on purpose ("breaks") are stepped back through full releases only.
+STABLE = set()
 RANK = {"release": 0, "beta": 1, "alpha": 2}
 
 
@@ -77,6 +79,8 @@ def best_version(pid, mc, newest=False, back=0):
     if not vs:
         return None
     if back:
+        if pid in STABLE:  # only full releases
+            vs = [v for v in vs if v["version_type"] == "release"]
         vs.sort(key=lambda v: v["date_published"], reverse=True)
         return vs[back] if back < len(vs) else None
     if newest:
@@ -301,7 +305,7 @@ def check(mc, picked, tc_jar, loader):
                 for dep, rule in (m.get(key) or {}).items():
                     if dep in found and matches(rule, found[dep]):
                         problems.append((f"{m['_from']} ({m['id']}) {key} {dep} {rule} (pack has {found[dep]})",
-                                         {slug, owner.get(dep, dep)}, None))
+                                         {slug, owner.get(dep, dep)}, (None, slug) if key == "breaks" else None))
         return problems
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
@@ -381,6 +385,8 @@ def build(mc, do_check):
             if not u or (who & optional):
                 continue
             dep, needer = u
+            if not dep:  # it refuses to run with another mod: use its last release that does
+                STABLE.add(project(needer)["id"])
             if dep and dep not in newest:
                 up.add(dep)
             elif needer:

@@ -531,19 +531,19 @@ public final class Hud {
         float h = 2 * k + gap + (mouse ? k + gap : 0) + (space ? 20 + gap : 0);
         if (draw) {
             var o = mc.options;
-            key(x + k + gap, y, k, k, "W", o.keyUp.isDown(), false);
+            key(x + k + gap, y, k, k, "W", Trackers.lit(o.keyUp), false);
             float ry = y + k + gap;
-            key(x, ry, k, k, "A", o.keyLeft.isDown(), false);
-            key(x + k + gap, ry, k, k, "S", o.keyDown.isDown(), false);
-            key(x + 2 * (k + gap), ry, k, k, "D", o.keyRight.isDown(), false);
+            key(x, ry, k, k, "A", Trackers.lit(o.keyLeft), false);
+            key(x + k + gap, ry, k, k, "S", Trackers.lit(o.keyDown), false);
+            key(x + 2 * (k + gap), ry, k, k, "D", Trackers.lit(o.keyRight), false);
             ry += k + gap;
             if (mouse) {
                 float mw = (w - gap) / 2;
-                key(x, ry, mw, k, "LMB", o.keyAttack.isDown(), true);
-                key(x + mw + gap, ry, mw, k, "RMB", o.keyUse.isDown(), true);
+                key(x, ry, mw, k, "LMB", Trackers.lit(o.keyAttack), true);
+                key(x + mw + gap, ry, mw, k, "RMB", Trackers.lit(o.keyUse), true);
                 ry += k + gap;
             }
-            if (space) key(x, ry, w, 20, "SPACE", o.keyJump.isDown(), true);
+            if (space) key(x, ry, w, 20, "SPACE", Trackers.lit(o.keyJump), true);
         }
         return new float[]{w, h};
     }

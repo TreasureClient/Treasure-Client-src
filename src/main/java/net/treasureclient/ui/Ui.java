@@ -318,6 +318,42 @@ public final class Ui {
         return text(face, text, x, y, size, argb, 0, 0);
     }
 
+    // ---- names: text other people wrote (worlds, servers), in any language ----
+    /**
+     * Whether the Treasure Client fonts have these letters. They only cover Latin ones, so a name in
+     * Cyrillic, Chinese, Arabic and so on is drawn with Minecraft's own font instead of as empty boxes.
+     */
+    private static boolean ours(String s) {
+        for (int i = 0; i < s.length(); i++) {
+            char c = s.charAt(i);
+            if (c > 0x17F && "\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026".indexOf(c) < 0) return false;
+        }
+        return true;
+    }
+
+    private static float mcScale(float size) {
+        return Math.max(1, Math.round(size * k / 9f));
+    }
+
+    /** Like {@link #width}, for a name in any language. */
+    public static float nameW(String face, String s, float size) {
+        if (ours(s)) return width(face, s, size);
+        return Minecraft.getInstance().font.width(s) * mcScale(size) / k;
+    }
+
+    /** Like {@link #text}, for a name in any language. Returns the width drawn. */
+    public static float name(String face, String s, float x, float y, float size, int argb) {
+        if (ours(s)) return text(face, s, x, y, size, argb);
+        if (((argb >>> 24) & 0xFF) < 4) return 0;
+        float sc = mcScale(size);
+        Gfx.pose().pushMatrix();
+        Gfx.pose().translate(Math.round(x * k), Math.round((y + lineH(face, size) / 2) * k - 4 * sc));
+        Gfx.pose().scale(sc, sc);
+        Gfx.text(Component.literal(s), 0, 0, argb);
+        Gfx.pose().popMatrix();
+        return nameW(face, s, size);
+    }
+
     /** Draws text so its baseline sits at baselineY (for mixing fonts on one line, like CSS inline text). */
     public static float textBase(String face, String text, float x, float baselineY, float size, int argb, float letterSpacing) {
         return text(face, text, x, baselineY - asc(face) * size, size, argb, letterSpacing, 0);

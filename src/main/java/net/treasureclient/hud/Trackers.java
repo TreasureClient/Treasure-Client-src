@@ -21,6 +21,21 @@ public final class Trackers {
         return q.size();
     }
 
+    // ---- Keystrokes: a key stays lit for a moment, so a quick click or tap can be seen ----
+    private static final long LIT_MS = 110;
+    private static final java.util.Map<net.minecraft.client.KeyMapping, Long> PRESSED = new java.util.IdentityHashMap<>();
+
+    public static void pressed(net.minecraft.client.KeyMapping k) {
+        PRESSED.put(k, System.currentTimeMillis());
+    }
+
+    /** Held right now, or pressed a moment ago (a fast click can be over before the next frame). */
+    public static boolean lit(net.minecraft.client.KeyMapping k) {
+        if (k.isDown()) return true;
+        Long at = PRESSED.get(k);
+        return at != null && System.currentTimeMillis() - at < LIT_MS;
+    }
+
     // ---- FPS history for the FPS Graph (one sample every half second, 70 samples) ----
     public static final int[] FPS_HISTORY = new int[70];
     public static int fpsCount;

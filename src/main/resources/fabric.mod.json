@@ -3,7 +3,7 @@
   "id": "treasureclient",
   "version": "${version}",
   "name": "Treasure Client",
-  "description": "Treasure Client for real Minecraft: the 1.5 Mod Menu, HUD mods and themes.",
+  "description": "Treasure Client for real Minecraft: the Mod Menu, HUD mods and themes.",
   "authors": ["Treasure Client"],
   "contact": { "homepage": "https://treasureclient.github.io", "sources": "https://github.com/TreasureClient" },
   "license": "MIT",

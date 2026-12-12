@@ -49,6 +49,7 @@ public final class TreasureClient implements ClientModInitializer {
             net.treasureclient.core.KeyFixer.tick(mc);
             TCShare.tick();
             Trackers.tick();
+            net.treasureclient.feature.ClickFix.tick();
             Toggles.tick(mc);
             net.treasureclient.feature.OldAnim.tick(mc);
             net.treasureclient.feature.HitColor.tick();

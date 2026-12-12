@@ -28,7 +28,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * The 1.5 main menu: six big words stepping right (Singleplayer, Multiplayer, Options,
+ * The main menu: six big words stepping right (Singleplayer, Multiplayer, Options,
  * Treasure, Mods, Cosmetics), your player on the right, Rejoin bottom left and Language / About / What's new / Quit
  * bottom right. Same sizes, colours and animations as the browser client.
  */
@@ -119,7 +119,7 @@ public class TitleScreenTC extends TCScreen {
         float lh = 22;
         Ui.image(Ui.chest(), x, y, lh * 91f / 92f, lh, 91, 92, Theme.alpha(0xFFFFFFFF, p));
         Ui.text(Ui.BRAND, "TREASURE CLIENT", x + lh * 91f / 92f + 10, y + (lh - Ui.lineH(Ui.BRAND, 15)) / 2, 15, Theme.alpha(Theme.INK, p), .14f, 0);
-        String ver = "1.5 · " + SharedConstants.getCurrentVersion().name();
+        String ver = "1.6 · " + SharedConstants.getCurrentVersion().name();
         float vw = Ui.width(Ui.MONO, ver.toUpperCase(Locale.ROOT), 11.5f, .06f);
         Ui.mono(ver, Ui.vw * 0.95f - vw, y + (lh - Ui.lineH(Ui.MONO, 11.5f)) / 2, 11.5f, Theme.alpha(Theme.INK_DIM, p), .06f);
     }
@@ -260,8 +260,14 @@ public class TitleScreenTC extends TCScreen {
 
     private void act(String code) {
         switch (code) {
-            case "sp" -> V.open(new SelectWorldScreen(this));
-            case "mp" -> V.open(new JoinMultiplayerScreen(this));
+            case "sp" -> {
+                originalLists = false;
+                V.open(new WorldsScreen(this));
+            }
+            case "mp" -> {
+                originalLists = false;
+                V.open(new ServersScreen(this));
+            }
             case "tcs" -> V.open(new ModMenuScreen(this));
             case "mods" -> V.open(new ModListScreen(this));
             case "cos" -> V.open(new CosmeticsScreen(this));
@@ -271,6 +277,10 @@ public class TitleScreenTC extends TCScreen {
             case "new" -> V.openLink(this, CHANGELOG);
             case "quit" -> minecraft.stop();
             case "rejoin" -> {
+                if (ServersScreen.blocked() != null) { // this account can't play online: the screen says why
+                    V.open(new ServersScreen(this));
+                    return;
+                }
                 Config c = Config.get();
                 ServerData data = new ServerData(c.lastServerName.isEmpty() ? c.lastServerAddress : c.lastServerName,
                     c.lastServerAddress, ServerData.Type.OTHER);
@@ -328,6 +338,9 @@ public class TitleScreenTC extends TCScreen {
         return super.keyPressed(e);
     }
 
+    /** You pressed "Minecraft's own list": keep showing its world and server lists until you're back here. */
+    static boolean originalLists;
+
     /** Whether the vanilla title screen should be replaced (always, unless turned off in the config). */
     public static boolean replaces(Screen s) {
         return s instanceof TitleScreen && !Config.get().flag("vanillaTitle", false);
@@ -341,7 +354,12 @@ public class TitleScreenTC extends TCScreen {
     public static Screen swap(Screen s) {
         if (Config.get().flag("vanillaTitle", false)) return s;
         if (s instanceof TitleScreen) return new TitleScreenTC();
-        if (s == null && net.minecraft.client.Minecraft.getInstance().level == null) return new TitleScreenTC();
+        if (net.minecraft.client.Minecraft.getInstance().level != null) return s;
+        if (s == null) return new TitleScreenTC();
+        // the same for its world and server lists (after leaving a server, for example). Only the exact
+        // ones: another mod's own version of them is left alone.
+        if (!originalLists && s.getClass() == SelectWorldScreen.class) return new WorldsScreen(new TitleScreenTC());
+        if (!originalLists && s.getClass() == JoinMultiplayerScreen.class) return new ServersScreen(new TitleScreenTC());
         return s;
     }
 }

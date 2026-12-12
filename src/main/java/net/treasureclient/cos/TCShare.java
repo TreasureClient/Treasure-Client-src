@@ -43,6 +43,8 @@ public final class TCShare {
     private static volatile boolean busy, pubBusy;
     private static long lastPoll, pubRetryAt, lastPubAt;
     private static String lastPub, sentPub;
+    /** When the look was last shared, in minutes (it is shared again every few minutes while you play). */
+    private static long lastPubMin;
     /** on, taken, offline, off, or "" (nothing shared yet). */
     private static volatile String status = API.isEmpty() ? "off" : "";
 
@@ -125,26 +127,30 @@ public final class TCShare {
         });
     }
 
-    /** Shares your look under your name when it changed. */
+    /** Shares your look under your name when it changed, and every few minutes while you play. */
     private static void publish(long now) {
         if (pubBusy || now < pubRetryAt || !TCCosmetics.everSet()) return;
         String name = TCCosmetics.myName();
         if (name == null || !NAME.matcher(name).matches()) return;
         String look = TCCosmetics.mine().encode();
-        if (!LOOK.matcher(look).matches()) return;
+        long min = TCCosmetics.nowMinutes();
+        String stamped = look + ";ts=" + min;
+        if (!LOOK.matcher(stamped).matches()) return;
         String pub = name + "\n" + look;
-        if (pub.equals(lastPub)) return;
+        // share when it changed, and again every few minutes ("still on Treasure Client")
+        if (pub.equals(lastPub) && min >= lastPubMin && min - lastPubMin < TCCosmetics.HEARTBEAT_MIN) return;
         // the server takes at most 20 changes a minute: while you click through choices, send the latest every 4 s
         if (now - lastPubAt < 4000L) return;
         lastPubAt = now;
         String key = Config.get().cosmeticKeys.get(name.toLowerCase(Locale.ROOT));
         JsonObject body = new JsonObject();
         body.addProperty("name", name);
-        body.addProperty("look", look);
+        body.addProperty("look", stamped);
         if (key != null) body.addProperty("token", key);
         else body.add("token", com.google.gson.JsonNull.INSTANCE);
         pubBusy = true;
         sentPub = pub;
+        lastPubMin = min;
         post("/v1/set", body, (code, json) -> {
             pubBusy = false;
             if (code == 200) {
