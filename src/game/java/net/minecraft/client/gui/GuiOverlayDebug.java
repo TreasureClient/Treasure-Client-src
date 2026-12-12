@@ -74,6 +74,11 @@ public class GuiOverlayDebug extends Gui {
 		BlockPos blockpos = new BlockPos(e.posX, e.getEntityBoundingBox().minY, e.posZ);
 		this.fontRenderer.drawStringWithShadow(
 				"x: " + blockpos.getX() + ", y: " + blockpos.getY() + ", z: " + blockpos.getZ(), x, y, 0xFFFFFF);
+		// Treasure Client: what arrived of the world below Y 0 / above Y 255
+		String tall = net.minecraft.world.TCTallWorld.hudLine(blockpos.getY());
+		if (tall != null) {
+			this.fontRenderer.drawStringWithShadow(tall, x, y + 9, 0xFFFFFF);
+		}
 	}
 	
 	private int drawSingleplayerStats(ScaledResolution parScaledResolution) {

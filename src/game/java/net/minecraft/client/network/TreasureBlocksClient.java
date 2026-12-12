@@ -414,7 +414,14 @@ public final class TreasureBlocksClient {
 				}
 				continue; // not loaded here (any more), or not a tall-world section
 			}
-			placeSection(mc, chunk, sy, flags, blocks, sky ? skyLight : null, blockLight, sky);
+			try {
+				placeSection(mc, chunk, sy, flags, blocks, sky ? skyLight : null, blockLight, sky);
+			} catch (Exception e) {
+				// this section is already read: keep going with the others
+				net.minecraft.world.TCTallWorld.statErrors++;
+				String m = "Y " + (sy << 4) + " " + e.getClass().getSimpleName() + ": " + e.getMessage();
+				net.minecraft.world.TCTallWorld.lastError = m.length() > 60 ? m.substring(0, 60) : m;
+			}
 		}
 	}
 

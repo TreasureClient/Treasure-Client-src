@@ -92,6 +92,18 @@ public final class TCTallWorld {
 				+ (lastError != null ? " [" + lastError + "]" : "") + ", " + (celeritas ? "Celeritas" : "vanilla");
 	}
 
+	/** Short line under the coordinates while the player is below Y 0 or above Y 255, or null. */
+	public static String hudLine(int y) {
+		if (!extra(y) || !on && !pluginAnswered) {
+			return null;
+		}
+		if (!on) {
+			return "Full height: off";
+		}
+		return "Full height: " + statStored + " sections, " + statMeshed + " drawn, " + statErrors + " errors"
+				+ (lastError != null ? " [" + lastError + "]" : "");
+	}
+
 	/** Second F3 line: what the blocks were and what the renderer did with them. */
 	public static String debugLine2() {
 		if (!on) {

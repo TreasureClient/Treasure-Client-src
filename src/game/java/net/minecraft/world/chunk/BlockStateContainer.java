@@ -34,7 +34,8 @@ public class BlockStateContainer implements IBlockStatePaletteResizer {
 				this.palette = new BlockStatePaletteHashMap(this.bits, this);
 			} else {
 				this.palette = REGISTRY_BASED_PALETTE;
-				this.bits = MathHelper.log2DeBruijn(Block.BLOCK_STATE_IDS.size());
+				// Treasure Client: never fewer bits than asked for (a widened section, see tcWiden)
+				this.bits = Math.max(bitsIn, MathHelper.log2DeBruijn(Block.BLOCK_STATE_IDS.size()));
 			}
 
 			this.palette.idFor(AIR_BLOCK_STATE);
@@ -64,7 +65,24 @@ public class BlockStateContainer implements IBlockStatePaletteResizer {
 
 	protected void set(int index, IBlockState state) {
 		int i = this.palette.idFor(state);
+		if (i >= 1 << this.bits) {
+			this.tcWiden(i);
+		}
 		this.storage.setAt(index, i);
+	}
+
+	/**
+	 * Treasure Client: a section with more than 256 different blocks stores global block ids in
+	 * 13 bits, enough for 1.12 blocks. Modern blocks have higher ids (deepslate is 1000 << 4),
+	 * which threw an error and lost the section. Use more bits once such a block is placed.
+	 */
+	private void tcWiden(int id) {
+		BitArray old = this.storage;
+		this.bits = 32 - Integer.numberOfLeadingZeros(id);
+		this.storage = new BitArray(this.bits, 4096);
+		for (int k = 0; k < 4096; ++k) {
+			this.storage.setAt(k, old.getAt(k));
+		}
 	}
 
 	public IBlockState get(int x, int y, int z) {
