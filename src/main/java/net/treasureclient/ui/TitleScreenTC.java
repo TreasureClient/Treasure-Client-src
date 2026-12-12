@@ -343,7 +343,7 @@ public class TitleScreenTC extends TCScreen {
 
     /** Whether the vanilla title screen should be replaced (always, unless turned off in the config). */
     public static boolean replaces(Screen s) {
-        return s instanceof TitleScreen && !Config.get().flag("vanillaTitle", false);
+        return s instanceof TitleScreen && loaded() && !Config.get().flag("vanillaTitle", false);
     }
 
     /**
@@ -352,7 +352,7 @@ public class TitleScreenTC extends TCScreen {
      * what happens after cancelling your first world or leaving a server.
      */
     public static Screen swap(Screen s) {
-        if (Config.get().flag("vanillaTitle", false)) return s;
+        if (!loaded() || Config.get().flag("vanillaTitle", false)) return s;
         if (s instanceof TitleScreen) return new TitleScreenTC();
         if (net.minecraft.client.Minecraft.getInstance().level != null) return s;
         if (s == null) return new TitleScreenTC();
@@ -361,5 +361,10 @@ public class TitleScreenTC extends TCScreen {
         if (!originalLists && s.getClass() == SelectWorldScreen.class) return new WorldsScreen(new TitleScreenTC());
         if (!originalLists && s.getClass() == JoinMultiplayerScreen.class) return new ServersScreen(new TitleScreenTC());
         return s;
+    }
+
+    /** Our menu shows your player, whose model only exists once the game has loaded. */
+    private static boolean loaded() {
+        return net.minecraft.client.Minecraft.getInstance().isGameLoadFinished();
     }
 }

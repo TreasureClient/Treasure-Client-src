@@ -23,9 +23,12 @@ import net.treasureclient.ui.Ui;
 public final class Crosshair {
     private Crosshair() {}
 
-    private static final ItemStack ELYTRA = new ItemStack(Items.ELYTRA);
-    private static final ItemStack ROCKET = new ItemStack(Items.FIREWORK_ROCKET);
-    private static final ItemStack SHIELD = new ItemStack(Items.SHIELD);
+    /** In its own class so the items are only made when first drawn: 26.x can't make any until you've joined a world. */
+    private static final class Icons {
+        static final ItemStack ELYTRA = new ItemStack(Items.ELYTRA);
+        static final ItemStack ROCKET = new ItemStack(Items.FIREWORK_ROCKET);
+        static final ItemStack SHIELD = new ItemStack(Items.SHIELD);
+    }
 
     private static long hitAt, shieldBreakAt, boostUntil;
     // shield break: your axe hit a player who was blocking; if their shield drops right after, it broke
@@ -144,19 +147,19 @@ public final class Crosshair {
                 && (t instanceof Player || (c.flag("chMobs", false) && t instanceof Enemy));
             if (target && c.flag("chTarget", true)) brackets(cx, cy, r, accent | 0xFF000000);
             if (c.flag("chShieldUp", true) && t instanceof Player p && p.isBlocking())
-                icon(SHIELD, cx + r + 4, cy - 6, 12, 1f);
+                icon(Icons.SHIELD, cx + r + 4, cy - 6, 12, 1f);
             if (c.flag("chElytra", true) && you.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA))
-                icon(ELYTRA, cx - r - 16, cy + r - 4, 12, you.isFallFlying() ? 1f : 0.55f);
+                icon(Icons.ELYTRA, cx - r - 16, cy + r - 4, 12, you.isFallFlying() ? 1f : 0.55f);
             if (c.flag("chRocket", true) && now < boostUntil && you.isFallFlying()) {
                 String s = net.treasureclient.hud.Hud.dec1((boostUntil - now) / 1000f) + "s";
-                icon(ROCKET, cx + r + 2, cy + r - 4, 12, 1f);
+                icon(Icons.ROCKET, cx + r + 2, cy + r - 4, 12, 1f);
                 Ui.text(Ui.MONOB, s, cx + r + 16, cy + r - 2, 9.5f, 0xFFFFFFFF, 0, 1);
             } else if (now >= boostUntil) {
                 boostUntil = 0;
             }
             if (now - shieldBreakAt < 1200) {
                 float f = 1f - (now - shieldBreakAt) / 1200f;
-                icon(SHIELD, cx - 7, cy - r - 18, 14, f);
+                icon(Icons.SHIELD, cx - 7, cy - r - 18, 14, f);
                 int a = Math.round(255 * f);
                 Ui.rect(cx - 8, cy - r - 11, 16, 2, a << 24 | 0xFF4A4A);
             }

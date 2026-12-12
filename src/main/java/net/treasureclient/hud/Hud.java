@@ -289,14 +289,17 @@ public final class Hud {
         return line(x, y, draw, "Time", s, unit, 0);
     }
 
-    private static final ItemStack SAMPLE_PEARL = new ItemStack(Items.ENDER_PEARL);
+    /** The HUD editor's example (made when first drawn: 26.x can't make items until you've joined a world). */
+    private static final class Sample {
+        static final ItemStack PEARL = new ItemStack(Items.ENDER_PEARL);
+    }
 
     /** One small box per item on cooldown: icon, seconds left, and a bar that empties. */
     private static float[] cooldowns(float x, float y, boolean draw) {
         var rows = net.treasureclient.feature.Cooldowns.rows();
         if (rows.isEmpty()) {
             if (!(V.screen() instanceof HudEditorScreenMarker)) return new float[]{0, 0};
-            rows = List.of(new net.treasureclient.feature.Cooldowns.Row(SAMPLE_PEARL, 0.8f, 0.8f));
+            rows = List.of(new net.treasureclient.feature.Cooldowns.Row(Sample.PEARL, 0.8f, 0.8f));
         }
         float icon = 16, s = 12f, bw = 0, gap = 4;
         float[] ws = new float[rows.size()];

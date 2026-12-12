@@ -45,6 +45,7 @@ public final class TreasureClient implements ClientModInitializer {
         registerHudMods();
 
         ClientTickEvents.END_CLIENT_TICK.register(mc -> {
+            if (!mc.isGameLoadFinished()) return; // Minecraft already ticks behind its loading screen
             Config.get().tick();
             net.treasureclient.core.KeyFixer.tick(mc);
             TCShare.tick();
