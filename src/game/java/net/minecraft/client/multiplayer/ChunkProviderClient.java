@@ -105,6 +105,7 @@ public class ChunkProviderClient implements IChunkProvider {
 	 * the old chunk move to the new one so hitting and collisions still find them.
 	 */
 	private void tcReplaced(Chunk old, Chunk chunk) {
+		chunk.tcTakeTall(old); // Treasure Client: keep the full-height sections (Y < 0, Y > 255)
 		try {
 			old.setChunkLoaded(false);
 			for (net.minecraft.tileentity.TileEntity te : old.getTileEntityMap().values()) {

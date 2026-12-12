@@ -66,7 +66,7 @@ public final class ViaEntitiesClient {
 			byte[] reg = (DATA_CHANNEL + "\u0000" + HANDSHAKE_CHANNEL)
 					.getBytes(java.nio.charset.StandardCharsets.UTF_8);
 			nm.sendPacket(new CPacketCustomPayload(REGISTER_CHANNEL,
-					new PacketBuffer(Unpooled.wrappedBuffer(reg))));
+					new PacketBuffer(Unpooled.wrappedBuffer(reg).writerIndex(reg.length))));
 			PacketBuffer hs = new PacketBuffer(Unpooled.buffer());
 			hs.writeByte(1);
 			nm.sendPacket(new CPacketCustomPayload(HANDSHAKE_CHANNEL, hs));

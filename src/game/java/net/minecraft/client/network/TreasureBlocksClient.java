@@ -92,6 +92,7 @@ public final class TreasureBlocksClient {
 	public static void reset() {
 		palette.clear();
 		modern.clear();
+		waiting.clear();
 		ready = false;
 		statPalette = statKnown = statChunks = statBlocks = statTall = 0;
 		net.minecraft.world.TCTallWorld.resetStats();
@@ -124,7 +125,7 @@ public final class TreasureBlocksClient {
 		}
 		try {
 			byte[] reg = (DATA_CHANNEL).getBytes(StandardCharsets.UTF_8);
-			nm.sendPacket(new CPacketCustomPayload("REGISTER", new PacketBuffer(Unpooled.wrappedBuffer(reg))));
+			nm.sendPacket(new CPacketCustomPayload("REGISTER", new PacketBuffer(Unpooled.wrappedBuffer(reg).writerIndex(reg.length))));
 
 			List<String> names = drawableNames();
 			int i = 0;
@@ -305,14 +306,60 @@ public final class TreasureBlocksClient {
 		msg.readBytes(packed);
 		byte[] raw = new byte[rawLen];
 		if (net.lax1dude.eaglercraft.EaglerZLIB.inflateFull(packed, raw) != rawLen) {
+			net.minecraft.world.TCTallWorld.statErrors++;
+			net.minecraft.world.TCTallWorld.lastError = "couldn't unpack";
 			return;
 		}
-		PacketBuffer buf = new PacketBuffer(Unpooled.wrappedBuffer(raw));
+		// Treasure Client: Eaglercraft's Unpooled.wrappedBuffer(byte[]) leaves the write position at 0
+		// (real Netty puts it at the end), so the buffer looks empty and checked reads fail. Set it.
+		readSectionBody(raw);
+	}
+
+	/** Unpacked SECTIONS bodies for chunks that hadn't arrived yet, applied when they do. */
+	private static final java.util.HashMap<Long, List<byte[]>> waiting = new java.util.HashMap<Long, List<byte[]>>();
+	private static final int MAX_WAITING_CHUNKS = 512;
+
+	/** A chunk arrived (or was sent again): apply full-height sections that came before it. */
+	public static void onChunkLoaded(int cx, int cz) {
+		if (waiting.isEmpty()) {
+			return;
+		}
+		List<byte[]> list = waiting.remove(Long.valueOf(((long) cx << 32) ^ (cz & 0xFFFFFFFFL)));
+		if (list == null) {
+			return;
+		}
+		for (int i = 0; i < list.size(); i++) {
+			try {
+				readSectionBody(list.get(i));
+			} catch (Throwable t) {
+				net.minecraft.world.TCTallWorld.statErrors++;
+			}
+		}
+	}
+
+	private static void readSectionBody(byte[] raw) {
+		PacketBuffer buf = new PacketBuffer(Unpooled.wrappedBuffer(raw).writerIndex(raw.length));
 		Minecraft mc = Minecraft.getMinecraft();
 		int cx = buf.readInt(), cz = buf.readInt();
 		int count = buf.readVarIntFromBuffer();
 		net.minecraft.world.chunk.Chunk chunk = mc.world == null ? null
 				: mc.world.getChunkProvider().getLoadedChunk(cx, cz);
+		if ((chunk == null || chunk.isEmpty()) && mc.world != null && net.minecraft.world.TCTallWorld.on) {
+			// the chunk isn't here yet: keep the sections until it is
+			Long key = Long.valueOf(((long) cx << 32) ^ (cz & 0xFFFFFFFFL));
+			List<byte[]> list = waiting.get(key);
+			if (list == null) {
+				if (waiting.size() >= MAX_WAITING_CHUNKS) {
+					net.minecraft.world.TCTallWorld.statNotLoaded++;
+					return;
+				}
+				list = new ArrayList<byte[]>(2);
+				waiting.put(key, list);
+			}
+			list.add(raw);
+			net.minecraft.world.TCTallWorld.statNotLoaded++;
+			return;
+		}
 		boolean sky = mc.world != null && !mc.world.provider.getHasNoSky();
 		statChunks++;
 		for (int n = 0; n < count; n++) {
