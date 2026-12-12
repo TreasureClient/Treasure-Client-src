@@ -54,6 +54,13 @@ import net.minecraft.util.text.ITextComponent;
 public class PacketBuffer extends ByteBuf {
 	private final ByteBuf buf;
 
+	/**
+	 * Treasure Client: what is written here goes to a real server (WebSocketNetworkManager sets it).
+	 * Off for singleplayer and for worlds shared by another player: those run Treasure Client's own
+	 * server, which knows our item ids.
+	 */
+	public boolean tcToRealServer;
+
 	public PacketBuffer(ByteBuf wrapped) {
 		this.buf = wrapped;
 	}
@@ -264,6 +271,23 @@ public class PacketBuffer extends ByteBuf {
 					this.writeByte(stack.func_190916_E());
 					this.writeShort(o & 0xFFFF);
 					this.writeNBTTagCompoundToBuffer(t.hasNoTags() || !(orig.isDamageable() || orig.getShareTag()) ? null : t);
+					return;
+				}
+			}
+			// Treasure Client: a modern item that didn't come from the server (creative menu, pick
+			// block) has no original to send back, and the server's ViaVersion turns our own id into
+			// stone. Send stone named "TreasureItem:<modern id>"; the server swaps in the real item.
+			if (this.tcToRealServer && (vt == null || !vt.hasKey(net.minecraft.item.ViaItemRemap.ORIG_TAG, 3))) {
+				String modern = net.minecraft.item.ViaItemRemap.modernId(stack.getItem());
+				if (modern != null) {
+					NBTTagCompound display = new NBTTagCompound();
+					display.setString("Name", "TreasureItem:" + modern);
+					NBTTagCompound t = new NBTTagCompound();
+					t.setTag("display", display);
+					this.writeShort(1);
+					this.writeByte(stack.func_190916_E());
+					this.writeShort(0);
+					this.writeNBTTagCompoundToBuffer(t);
 					return;
 				}
 			}

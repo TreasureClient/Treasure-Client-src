@@ -2195,6 +2195,10 @@ public class Minecraft implements IThreadListener {
 
 				itemstack = block.getItem(this.world, blockpos, iblockstate);
 
+				if (itemstack.func_190926_b() && !this.isSingleplayer()) {
+					itemstack = net.minecraft.item.ViaItemRemap.pick(block); // Treasure Client
+				}
+
 				if (itemstack.func_190926_b()) {
 					return;
 				}

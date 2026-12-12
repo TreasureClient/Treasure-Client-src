@@ -184,6 +184,7 @@ public class WebSocketNetworkManager extends NetworkManager {
 	public WebSocketNetworkManager(IWebSocketClient webSocketClient) {
 		super(webSocketClient.getCurrentURI());
 		this.webSocketClient = webSocketClient;
+		this.temporaryBuffer.tcToRealServer = true; // Treasure Client: modern creative items (PacketBuffer)
 	}
 
 	public void connect() {
