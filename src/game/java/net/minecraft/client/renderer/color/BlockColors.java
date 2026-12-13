@@ -143,7 +143,49 @@ public class BlockColors {
 				return worldIn != null && pos != null ? 2129968 : 7455580;
 			}
 		}, Blocks.WATERLILY);
+		// Treasure Client: modern plants that take the biome's colour
+		final IBlockColor grass = new IBlockColor() {
+			public int colorMultiplier(IBlockState state, @Nullable IBlockAccess worldIn, @Nullable BlockPos pos,
+					int tintIndex) {
+				return worldIn != null && pos != null ? BiomeColorHelper.getGrassColorAtPos(worldIn, pos)
+						: ColorizerGrass.getGrassColor(0.5D, 1.0D);
+			}
+		};
+		IBlockColor stems = new IBlockColor() {
+			public int colorMultiplier(IBlockState state, @Nullable IBlockAccess worldIn, @Nullable BlockPos pos,
+					int tintIndex) {
+				return tintIndex == 0 ? -1 : grass.colorMultiplier(state, worldIn, pos, tintIndex); // 0: the petals
+			}
+		};
+		IBlockColor foliage = new IBlockColor() {
+			public int colorMultiplier(IBlockState state, @Nullable IBlockAccess worldIn, @Nullable BlockPos pos,
+					int tintIndex) {
+				return worldIn != null && pos != null ? BiomeColorHelper.getFoliageColorAtPos(worldIn, pos) : 0x92C648;
+			}
+		};
+		IBlockColor dry = new IBlockColor() {
+			public int colorMultiplier(IBlockState state, @Nullable IBlockAccess worldIn, @Nullable BlockPos pos,
+					int tintIndex) {
+				return BiomeColorHelper.tcDryFoliageAt(worldIn, pos);
+			}
+		};
+		tcColor(blockcolors, dry, "leaf_litter");
+		tcColor(blockcolors, grass, "bush");
+		tcColor(blockcolors, foliage, "mangrove_leaves");
+		tcColor(blockcolors, stems, "wildflowers");
+		tcColor(blockcolors, stems, "pink_petals");
 		return blockcolors;
+	}
+
+	private static void tcColor(BlockColors colors, IBlockColor color, String name) {
+		net.minecraft.block.BlockViaGen.Type t = net.minecraft.block.BlockViaGen.type(name);
+		if (t != null) {
+			colors.registerBlockColorHandler(color, t.parts);
+		}
+		Block older = Block.getBlockFromName(name); // the one modern block guessing uses
+		if (older != null && !(older instanceof net.minecraft.block.BlockViaGen) && !name.equals("pink_petals")) {
+			colors.registerBlockColorHandler(color, older);
+		}
 	}
 
 	public int getColor(IBlockState p_189991_1_, World p_189991_2_, BlockPos p_189991_3_) {

@@ -34,8 +34,10 @@ public class BlockStateContainer implements IBlockStatePaletteResizer {
 				this.palette = new BlockStatePaletteHashMap(this.bits, this);
 			} else {
 				this.palette = REGISTRY_BASED_PALETTE;
-				// Treasure Client: never fewer bits than asked for (a widened section, see tcWiden)
-				this.bits = Math.max(bitsIn, MathHelper.log2DeBruijn(Block.BLOCK_STATE_IDS.size()));
+				// Treasure Client: never fewer bits than asked for (a widened section, see tcWiden).
+				// 13 is what 1.12 servers send; counting our own blocks gives more now that all
+				// modern blocks are in the list, and those sections would be read wrong.
+				this.bits = Math.max(bitsIn, 13);
 			}
 
 			this.palette.idFor(AIR_BLOCK_STATE);

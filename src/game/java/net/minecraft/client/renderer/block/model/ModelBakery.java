@@ -308,10 +308,17 @@ public class ModelBakery {
 		return new ResourceLocation(location.getResourceDomain(), "models/" + location.getResourcePath() + ".json");
 	}
 
+	/** Treasure Client: textures of the general modern blocks (their models come from TCGenModels). */
+	private List<ResourceLocation> tcGenTextures = Collections.<ResourceLocation>emptyList();
+
 	private void loadItemModels() {
 		this.registerVariantNames();
+		this.tcGenTextures = net.minecraft.client.renderer.TCGenModels.textures(this.resourceManager);
 
 		for (Item item : Item.REGISTRY) {
+			if (net.minecraft.client.renderer.TCGenModels.hasItem(item)) {
+				continue; // Treasure Client: has no model file
+			}
 			for (String s : this.getVariantNames(item)) {
 				ResourceLocation resourcelocation = this.getItemLocation(s);
 				ResourceLocation resourcelocation1 = Item.REGISTRY.getNameForObject(item);
@@ -734,6 +741,7 @@ public class ModelBakery {
 	private void loadSprites() {
 		final Set<ResourceLocation> set = this.getVariantsTextureLocations();
 		set.addAll(this.getItemsTextureLocations());
+		set.addAll(this.tcGenTextures); // Treasure Client: the general modern blocks
 		set.remove(TextureMap.LOCATION_MISSING_TEXTURE);
 		ITextureMapPopulator itexturemappopulator = new ITextureMapPopulator() {
 			public void registerSprites(TextureMap textureMapIn) {

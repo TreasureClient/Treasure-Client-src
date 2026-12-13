@@ -532,6 +532,13 @@ public class RenderItem implements IResourceManagerReloadListener {
 				this.registerBlock(net.minecraft.block.ViaBlocks.CROSS[viaC], net.minecraft.block.ViaBlocks.CROSS_NAMES[viaC]);
 			}
 		}
+		// Treasure Client — the general modern blocks with a flat item picture (the others get their
+		// model from TCGenModels, see ItemModelMesher).
+		for (net.minecraft.block.BlockViaGen.Type type : net.minecraft.block.BlockViaGen.TYPES) {
+			if (type.has('I') && !TCGenModels.hasItem(Item.getItemFromBlock(type.parts[0]))) {
+				this.registerBlock(type.parts[0], type.name);
+			}
+		}
 		this.registerBlock(Blocks.ANVIL, "anvil_intact");
 		this.registerBlock(Blocks.ANVIL, 1, "anvil_slightly_damaged");
 		this.registerBlock(Blocks.ANVIL, 2, "anvil_very_damaged");

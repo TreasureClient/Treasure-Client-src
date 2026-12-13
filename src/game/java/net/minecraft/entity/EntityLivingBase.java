@@ -1271,6 +1271,11 @@ public abstract class EntityLivingBase extends Entity {
 			IBlockState iblockstate = this.world.getBlockState(blockpos);
 			Block block = iblockstate.getBlock();
 
+			if (block instanceof net.minecraft.block.BlockViaGen) {
+				// Treasure Client: scaffolding, modern vines
+				return ((net.minecraft.block.BlockViaGen) block).type.has('C');
+			}
+
 			if (block != Blocks.LADDER && block != Blocks.VINE) {
 				return block instanceof BlockTrapDoor && this.canGoThroughtTrapDoorOnLadder(blockpos, iblockstate);
 			} else {

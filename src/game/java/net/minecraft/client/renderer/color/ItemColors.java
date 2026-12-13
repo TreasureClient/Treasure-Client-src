@@ -99,6 +99,22 @@ public class ItemColors {
 				return p_186729_0_.colorMultiplier(iblockstate, (IBlockAccess) null, (BlockPos) null, tintIndex);
 			}
 		}, Blocks.GRASS, Blocks.TALLGRASS, Blocks.VINE, Blocks.LEAVES, Blocks.LEAVES2, Blocks.WATERLILY);
+		// Treasure Client: modern blocks whose picture is grey until it's coloured
+		for (String tcName : new String[] { "mangrove_leaves", "bush" }) {
+			final net.minecraft.block.Block tcBlock = net.minecraft.block.Block.getBlockFromName(tcName);
+			Item tcItem = tcBlock == null ? null : net.minecraft.item.ViaItems.getByName(tcName);
+			if (tcItem == null && tcBlock != null) {
+				tcItem = Item.getItemFromBlock(tcBlock);
+			}
+			if (tcItem != null && tcItem != Items.AIR) {
+				itemcolors.registerItemColorHandler(new IItemColor() {
+					public int getColorFromItemstack(ItemStack stack, int tintIndex) {
+						return p_186729_0_.colorMultiplier(tcBlock.getDefaultState(), (IBlockAccess) null,
+								(BlockPos) null, tintIndex);
+					}
+				}, tcItem);
+			}
+		}
 		itemcolors.registerItemColorHandler(new IItemColor() {
 			public int getColorFromItemstack(ItemStack stack, int tintIndex) {
 				return tintIndex == 0 ? PotionUtils.func_190932_c(stack) : -1;
