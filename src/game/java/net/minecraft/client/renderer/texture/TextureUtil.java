@@ -49,6 +49,14 @@ public class TextureUtil {
 	}
 
 	public static int[][] generateMipmapData(int p_147949_0_, int p_147949_1_, int[][] p_147949_2_) {
+		return generateMipmapData(p_147949_0_, p_147949_1_, p_147949_2_, false);
+	}
+
+	/**
+	 * depix: Depixelate's averaging. Only for the block textures: HardwareFingerprint uses the normal
+	 * one, and its result must never change (saved server cookies depend on it).
+	 */
+	public static int[][] generateMipmapData(int p_147949_0_, int p_147949_1_, int[][] p_147949_2_, boolean depix) {
 		int[][] aint = new int[p_147949_0_ + 1][];
 		aint[0] = p_147949_2_[0];
 
@@ -75,7 +83,9 @@ public class TextureUtil {
 					for (int i1 = 0; i1 < j; ++i1) {
 						for (int j1 = 0; j1 < k; ++j1) {
 							int k1 = 2 * (i1 + j1 * l);
-							aint2[i1 + j1 * j] = blendColors(aint1[k1 + 0], aint1[k1 + 1], aint1[k1 + 0 + l],
+							aint2[i1 + j1 * j] = depix
+									? blendDepixelate(aint1[k1 + 0], aint1[k1 + 1], aint1[k1 + 0 + l], aint1[k1 + 1 + l])
+									: blendColors(aint1[k1 + 0], aint1[k1 + 1], aint1[k1 + 0 + l],
 									aint1[k1 + 1 + l], flag);
 						}
 					}
@@ -86,6 +96,23 @@ public class TextureUtil {
 		}
 
 		return aint;
+	}
+
+	/**
+	 * Treasure Client, Depixelate: the average of 4 pixels where see-through pixels don't darken the
+	 * colour, and the alpha is simply how much is filled.
+	 */
+	private static int blendDepixelate(int a, int b, int c, int d) {
+		int wa = a >>> 24, wb = b >>> 24, wc = c >>> 24, wd = d >>> 24;
+		int w = wa + wb + wc + wd;
+		if (w == 0) {
+			return 0;
+		}
+		int half = w >> 1;
+		int x = ((a >> 16 & 255) * wa + (b >> 16 & 255) * wb + (c >> 16 & 255) * wc + (d >> 16 & 255) * wd + half) / w;
+		int y = ((a >> 8 & 255) * wa + (b >> 8 & 255) * wb + (c >> 8 & 255) * wc + (d >> 8 & 255) * wd + half) / w;
+		int z = ((a & 255) * wa + (b & 255) * wb + (c & 255) * wc + (d & 255) * wd + half) / w;
+		return (w + 2 >> 2) << 24 | x << 16 | y << 8 | z;
 	}
 
 	private static int blendColors(int p_147943_0_, int p_147943_1_, int p_147943_2_, int p_147943_3_,

@@ -329,10 +329,8 @@ public class GameSettings {
 			this.mipmapLevels = (int) value;
 
 			if ((float) i != value) {
-				this.mc.getTextureMapBlocks().setMipmapLevels(this.mipmapLevels);
-				this.mc.getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
-				this.mc.getTextureMapBlocks().setBlurMipmapDirect(false, this.mipmapLevels > 0);
-				this.mc.scheduleResourcesRefresh();
+				// Treasure Client: nothing to reload while Depixelate already uses every level
+				net.minecraft.client.gui.TreasureMods.applyMipmaps(this.mc, false);
 			}
 		}
 

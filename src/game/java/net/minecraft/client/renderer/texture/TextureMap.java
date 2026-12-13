@@ -64,6 +64,10 @@ public class TextureMap extends AbstractTexture implements ITickableTextureObjec
 		this.iconCreator = iconCreatorIn;
 	}
 
+	public int getMipmapLevels() {
+		return this.mipmapLevels;
+	}
+
 	private void initMissingImage() {
 		int[] aint = TextureUtil.MISSING_TEXTURE_DATA;
 		this.missingImage.setIconWidth(16);
