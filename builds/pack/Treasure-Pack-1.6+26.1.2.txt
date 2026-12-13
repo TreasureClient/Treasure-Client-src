@@ -1,4 +1,4 @@
-Treasure Pack 1.1.2 for Minecraft 26.1.2 (Fabric Loader 0.20.1)
+Treasure Pack 1.6 for Minecraft 26.1.2 (Fabric Loader 0.20.1)
 
 Performance (32):
   async-pack-scan                  26.1.0                                   beta
