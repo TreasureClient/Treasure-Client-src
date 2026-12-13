@@ -116,6 +116,102 @@ public class WebSocketNetworkManager extends NetworkManager {
 			tcIntake();
 		}
 	}
+	/**
+	 * Treasure Client plugin: a modern block arrives twice, first as a 1.12 look-alike (a chunk or
+	 * block change) and in the very next message as the real block. If a frame is drawn between the
+	 * two, the wrong block flashes. So both are always handled in the same go: the time limits below
+	 * never cut between them, and when the look-alike is the last packet that has arrived, it waits a
+	 * moment for what follows it.
+	 */
+	private static final long TC_PAIR_WAIT_NS = 35000000L;
+	private static final byte[] TC_BLOCKS_CHANNEL = net.minecraft.client.network.TreasureBlocksClient.DATA_CHANNEL
+			.getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+	private int[] tcPairIds; // chunk, multi block change, block change, plugin message
+	private IWebSocketFrame tcPairHeld;
+	private long tcPairSince;
+
+	private boolean tcPairing() {
+		if (!net.minecraft.client.network.TreasureBlocksClient.isReady()
+				|| packetState != net.minecraft.network.EnumConnectionState.PLAY
+				|| !(nethandler instanceof net.minecraft.client.network.NetHandlerPlayClient)) {
+			return false;
+		}
+		if (tcPairIds == null) {
+			int[] ids = new int[] { -1, -1, -1, -1 };
+			try {
+				ids[0] = packetState.getPacketId(EnumPacketDirection.CLIENTBOUND,
+						new net.minecraft.network.play.server.SPacketChunkData());
+				ids[1] = packetState.getPacketId(EnumPacketDirection.CLIENTBOUND,
+						new net.minecraft.network.play.server.SPacketMultiBlockChange());
+				ids[2] = packetState.getPacketId(EnumPacketDirection.CLIENTBOUND,
+						new net.minecraft.network.play.server.SPacketBlockChange());
+				ids[3] = packetState.getPacketId(EnumPacketDirection.CLIENTBOUND,
+						new net.minecraft.network.play.server.SPacketCustomPayload());
+			} catch (Throwable t) {
+				ids[3] = -1; // can't tell: handle packets the normal way
+			}
+			tcPairIds = ids;
+		}
+		return tcPairIds[3] >= 0;
+	}
+
+	/** A packet that can hold look-alikes. (A single block that became air never does: no wait for those.) */
+	private boolean tcIsLookAlike(byte[] b) {
+		if (b.length < 2) {
+			return false;
+		}
+		if (b[0] == tcPairIds[2]) {
+			return b[b.length - 1] != 0 || b.length != 10; // id, position (8 bytes), block state
+		}
+		return b[0] == tcPairIds[0] || b[0] == tcPairIds[1];
+	}
+
+	/** The plugin's "these are the real blocks" messages: palette, chunk or blocks. */
+	private boolean tcIsRealBlocks(byte[] b) {
+		int n = TC_BLOCKS_CHANNEL.length;
+		if (b.length < n + 3 || b[0] != tcPairIds[3] || b[1] != n) {
+			return false;
+		}
+		for (int i = 0; i < n; ++i) {
+			if (b[i + 2] != TC_BLOCKS_CHANNEL[i]) {
+				return false;
+			}
+		}
+		return b[n + 2] >= 2 && b[n + 2] <= 4;
+	}
+
+	/** True when the next packet is a look-alike whose real blocks may still be on their way. */
+	private boolean tcWaitForPair() {
+		IWebSocketFrame head = tcBacklog.peek();
+		if (head == null || !isChannelOpen() || !tcPairing() || !tcIsLookAlike(head.getByteArray())) {
+			return false;
+		}
+		boolean first = true;
+		for (IWebSocketFrame f : tcBacklog) {
+			if (!first && !tcIsRealBlocks(f.getByteArray())) {
+				tcPairHeld = null;
+				return false; // something else follows already, so nothing is missing
+			}
+			first = false;
+		}
+		long now = net.lax1dude.eaglercraft.EagRuntime.nanoTime();
+		if (tcPairHeld != head) {
+			tcPairHeld = head;
+			tcPairSince = now;
+		}
+		if (now - tcPairSince < TC_PAIR_WAIT_NS) {
+			return true;
+		}
+		tcPairHeld = null;
+		return false;
+	}
+
+	/** True when the next packet belongs to the one just handled: don't stop for this frame yet. */
+	private boolean tcPairContinues() {
+		IWebSocketFrame head = tcBacklog.peek();
+		return head != null && tcPairing() && tcIsRealBlocks(head.getByteArray());
+	}
+
 	private static final int TC_MAX_BACKLOG = 4000;
 	private static final long TC_TICK_DRAIN_NS = 10000000L;
 	private int tcPosLookId = -2;
@@ -230,7 +326,7 @@ public class WebSocketNetworkManager extends NetworkManager {
 		boolean mustDrain = false;
 		int drainLeft = 0; // packets still to handle up to the last queued teleport
 		IWebSocketFrame next;
-		while((next = tcBacklog.poll()) != null) {
+		while(!tcWaitForPair() && (next = tcBacklog.poll()) != null) {
 			++debugPacketCounter;
 			long tcT = net.lax1dude.eaglercraft.EagRuntime.nanoTime();
 			int tcPart = net.minecraft.client.TCLagMonitor.L_OTHER_PKTS;
@@ -277,7 +373,8 @@ public class WebSocketNetworkManager extends NetworkManager {
 			// at least a few packets per frame, then stop once this frame's time is used up
 			++handled;
 			long tcNowNs = net.lax1dude.eaglercraft.EagRuntime.nanoTime();
-			if(spread && tcNowNs > deadline) {
+			boolean tcPair = tcPairContinues(); // the real blocks for what was just placed come next
+			if(!tcPair && spread && tcNowNs > deadline) {
 				if (tcFrameHandled + handled >= TC_MIN_PER_FRAME) {
 					break;
 				}
@@ -296,7 +393,7 @@ public class WebSocketNetworkManager extends NetworkManager {
 			if (mustDrain && --drainLeft <= 0) {
 				mustDrain = false;
 			}
-			if(!spread && tcDrainAll && tcSpreadBursts && !mustDrain && tcNowNs - start > tickBudget
+			if(!tcPair && !spread && tcDrainAll && tcSpreadBursts && !mustDrain && tcNowNs - start > tickBudget
 					&& nethandler instanceof net.minecraft.client.network.NetHandlerPlayClient) {
 				drainLeft = tcPacketsThroughTeleport();
 				if (drainLeft <= 0) {

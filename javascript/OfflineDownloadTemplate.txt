@@ -1512,7 +1512,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       <div class="tc-ks-row"><span data-key="MouseL" class="tc-wide">LMB</span><span data-key="MouseR" class="tc-wide">RMB</span></div>
       <div class="tc-ks-row"><span data-key="Space" class="tc-space">SPACE</span></div>
     </div>
-    <div id="tc-cps" class="tc-hidden">0 CPS</div>
+    <div id="tc-cps" class="tc-hidden">0 | 0 CPS</div>
     <div id="tc-fps" class="tc-hidden">0 FPS</div>
     <div id="tc-coords" class="tc-hud-box tc-hidden"><b>X</b><span>—</span><b>Y</b><span>—</span><b>Z</b><span>—</span><b>Biome</b><span>—</span></div>
     <div id="tc-direction" class="tc-hud-box tc-hidden">—</div>
@@ -1677,7 +1677,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
               </div>
             </div>
             <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>CPS Counter</b><i>Live clicks per second</i></div><div class="tc-sw" data-mod="cps"><i></i></div></div>
+              <div class="tc-row"><div class="tc-lab"><b>CPS Counter</b><i>Left and right clicks per second</i></div><div class="tc-sw" data-mod="cps"><i></i></div></div>
             </div>
             <div class="tc-mod">
               <div class="tc-row"><div class="tc-lab"><b>FPS Counter</b><i>Live framerate readout</i></div><div class="tc-sw" data-mod="fps"><i></i></div></div>
@@ -3371,7 +3371,8 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           'tc-sprint': 'Sprint', 'tc-sneak': 'Sneak', 'tc-direction': 'Facing', 'tc-helditem': 'Holding' };
         var split = function (id, s) { // -> [value, unit, on/off class]
           var m;
-          if (id === 'tc-fps' || id === 'tc-cps') return [String(parseInt(s, 10) || 0), '', ''];
+          if (id === 'tc-fps') return [String(parseInt(s, 10) || 0), '', ''];
+          if (id === 'tc-cps') return [s.replace(' CPS', ''), '', '']; // "left | right"
           if (id === 'tc-ping') return (m = /^(\d+) ms$/.exec(s)) ? [m[1], 'ms', ''] : ['\u2014', '', 't15-off'];
           if (id === 'tc-reach') return (m = /^([\d.]+) blocks$/.exec(s)) ? [m[1], 'blocks', ''] : [s, '', ''];
           if (id === 'tc-combo') return (m = /^(\d+) combo$/.exec(s)) ? [m[1], '', ''] : ['0', '', 't15-off'];
@@ -4088,14 +4089,14 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     window.addEventListener('blur', function () { setZoom(false); });
 
     /* ---------- CPS + mouse keystrokes (real: press & release, both buttons) ---------- */
-    var clicks = [];
+    var clicks = [], clicksR = [];
     // Track true press/held/release for LMB & RMB so the keystrokes HUD lights up
-    // while a button is held (not just a 90ms blink), and CPS counts left clicks.
+    // while a button is held (not just a 90ms blink), and CPS counts left and right clicks.
     // Capture phase + both window and document so it still registers while the
     // engine has pointer lock during gameplay.
     function mouseDown(e) {
       if (e.button === 0) { clicks.push(performance.now()); ksDown('MouseL'); }
-      if (e.button === 2) ksDown('MouseR');
+      if (e.button === 2) { clicksR.push(performance.now()); ksDown('MouseR'); }
     }
     function mouseUp(e) {
       if (e.button === 0) ksUp('MouseL');
@@ -4104,8 +4105,12 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     // One listener pair on window (capture phase) — this already catches clicks
     // during pointer-locked gameplay. Registering on document too would double-
     // count every click (that was the "2 CPS per click" bug).
-    window.addEventListener('mousedown', mouseDown, true);
-    window.addEventListener('mouseup', mouseUp, true);
+    // Wispcraft (loaded before this) replaces window.addEventListener with a version that drops the
+    // "capture" flag. Without it these ran after the game's canvas had already stopped the click, so
+    // CPS stayed at 0 and LMB/RMB never lit. The browser's own function keeps the flag.
+    var tcListen = EventTarget.prototype.addEventListener;
+    tcListen.call(window, 'mousedown', mouseDown, true);
+    tcListen.call(window, 'mouseup', mouseUp, true);
     // safety: if focus is lost mid-hold, clear the held states
     window.addEventListener('blur', function () { for (var k in keyEls) ksClear(k); });
 
@@ -4338,7 +4343,8 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         if (state.fpsGraph) drawFpsGraph();
       }
       while (clicks.length && now - clicks[0] > 1000) clicks.shift();
-      if (state.cps) tcSetText(cpsEl, clicks.length + ' CPS');
+      while (clicksR.length && now - clicksR[0] > 1000) clicksR.shift();
+      if (state.cps) tcSetText(cpsEl, clicks.length + ' | ' + clicksR.length + ' CPS'); // left | right
       // read the Java HUD bridge ~5x/sec and refresh the data-driven readouts
       if (now - lastHudRead >= 200) { readHudBridge(); lastHudRead = now; applyHudVisibility(); }
       if (now - lastData >= 100) { updateDataHud(); lastData = now; }

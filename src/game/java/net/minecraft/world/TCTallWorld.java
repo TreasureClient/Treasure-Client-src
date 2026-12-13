@@ -92,10 +92,13 @@ public final class TCTallWorld {
 				+ (lastError != null ? " [" + lastError + "]" : "") + ", " + (celeritas ? "Celeritas" : "vanilla");
 	}
 
-	/** Short line under the coordinates while the player is below Y 0 or above Y 255, or null. */
+	/** Short line under the coordinates while the player is below Y 0 or above Y 255 and something is wrong, or null. */
 	public static String hudLine(int y) {
 		if (!extra(y) || !on && !pluginAnswered) {
 			return null;
+		}
+		if (on && statErrors == 0 && (statStored > 0 || System.currentTimeMillis() - onAt < 30000L)) {
+			return null; // all well: the details are on F3
 		}
 		if (!on) {
 			return "Full height: off";
