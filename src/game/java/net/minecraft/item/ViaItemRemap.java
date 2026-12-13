@@ -124,6 +124,9 @@ public final class ViaItemRemap {
 			if (!net.minecraft.client.gui.TreasureMods.viaEnabled()) {
 				return st;
 			}
+			if (neverStandIn(Item.getIdFromItem(st.getItem()))) {
+				return st; // a shield is always a shield
+			}
 			// 0) Most reliable: the original item id ViaBackwards saved in the NBT.
 			//    Works even when the server gave the item a custom name ("Spearmace").
 			at = 1;
@@ -204,6 +207,30 @@ public final class ViaItemRemap {
 			lastError = "remap failed at step " + at;
 		}
 		return st;
+	}
+
+	/**
+	 * 1.12 items that ViaBackwards never uses as the look-alike of a modern item (checked against its item
+	 * mappings for every version from 1.13 to 1.21.11). When the server sends one of these it really is
+	 * that item, whatever its name or saved data says: a shield must not turn into a music disc.
+	 */
+	private static boolean neverStandIn(int id) {
+		switch (id) {
+		case 259: // flint and steel
+		case 299: case 300: case 301: // leather armor (not the cap)
+		case 302: case 303: case 304: case 305: // chainmail
+		case 314: case 315: case 316: case 317: // gold armor
+		case 322: // golden apple
+		case 346: // fishing rod
+		case 368: // ender pearl
+		case 373: case 438: case 441: // potions
+		case 442: // shield
+		case 443: // elytra
+		case 449: // totem
+			return true;
+		default:
+			return false;
+		}
 	}
 
 	/** Item id + cleaned name -> the registry name it matched, or "" when none did. */
@@ -410,7 +437,7 @@ public final class ViaItemRemap {
 			if (key.startsWith("VB|Protocol")) {
 				int bar = key.indexOf('|', 11);
 				if (bar < 0) {
-					if (hasId) {
+					if (hasId && !c.hasKey("backup_tag", 8)) { // (backup_tag already says which version the id is from)
 						consider(key, c.getInteger("id"), best);
 					}
 				} else if (key.endsWith("|id") && c.hasKey(key, 99)) {
@@ -440,7 +467,9 @@ public final class ViaItemRemap {
 		}
 		lastScanSawBackup = true;
 		String name = m.get(Integer.valueOf(id));
-		if (name != null && (best[1] == null || idOrder.indexOf(ver) > idOrder.indexOf(best[1]))) {
+		// The newest version decides, also when it says "not one of our modern items" (name is null):
+		// the same number in an older version is a different item.
+		if (best[1] == null || idOrder.indexOf(ver) > idOrder.indexOf(best[1])) {
 			best[0] = name;
 			best[1] = ver;
 		}
@@ -497,6 +526,9 @@ public final class ViaItemRemap {
 		}
 		if (via == null || via == st.getItem()) {
 			return null;
+		}
+		if (name.startsWith("music_disc") && !(st.getItem() instanceof ItemRecord)) {
+			return null; // modern discs always arrive as one of the 1.12 discs
 		}
 		ItemStack r = new ItemStack(via, st.func_190916_E());
 		if (st.hasTagCompound()) {
