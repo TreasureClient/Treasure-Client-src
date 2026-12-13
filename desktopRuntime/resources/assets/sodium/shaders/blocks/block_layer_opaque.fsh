@@ -54,13 +54,76 @@ out vec4 fragColor; // The output fragment for the color framebuffer
 #define fragColor gl_FragColor
 #endif
 
+#ifdef TC_DEPIXELATE
+// Leaves and grass: how much of the smaller texture has to be filled to count as solid. Without this
+// the holes in far-away leaves would all close at once, along a visible line.
+vec4 _tc_holes(vec4 color, float lod) {
+#ifdef USE_FRAGMENT_DISCARD
+    float need = lod < 1.0 ? lod * 0.38 : mix(0.38, 0.2, min((lod - 1.0) * 0.5, 1.0));
+    color.a -= need;
+#endif
+    return color;
+}
+
+// Treasure Client, Depixelate: far away, or seen at a low angle, one screen pixel covers many texture
+// pixels. Average a few samples along the direction that is squeezed most, each from the mipmap that
+// fits the other direction, instead of picking one texture pixel (shimmer) or one blurry mipmap.
+vec4 _tc_sample_terrain(vec2 uv, float bias) {
+    vec2 size = vec2(textureSize(u_BlockTex, 0));
+    vec2 dx = dFdx(uv) * size;
+    vec2 dy = dFdy(uv) * size;
+    float lx = dot(dx, dx);
+    float ly = dot(dy, dy);
+    float longest = sqrt(max(lx, ly));
+    if (longest <= 1.0) {
+        return textureLod(u_BlockTex, uv, 0.0); // close by: the normal sharp pixels
+    }
+    float shortest = max(abs(dx.x * dy.y - dx.y * dy.x) / longest, 1.0);
+    float n = clamp(ceil(longest / shortest), 1.0, float(TC_DEPIXELATE));
+    float lod = max(log2(max(longest / n, 1.0)) + bias, 0.0);
+    vec4 middle = textureLod(u_BlockTex, uv, lod);
+    if (n < 1.5) {
+        return _tc_holes(middle, lod);
+    }
+    vec2 along = lx > ly ? dx : dy;
+    vec2 at = uv * size;
+    // every picture in the atlas covers whole squares of this size: stay inside this one
+    vec2 low = floor(at / TC_DEPIX_CELL) * TC_DEPIX_CELL + 0.01;
+    vec2 high = low + TC_DEPIX_CELL - 0.02;
+    vec4 sum = vec4(0.0);
+    for (int i = 0; i < TC_DEPIXELATE; i++) {
+        if (float(i) >= n) {
+            break;
+        }
+        vec2 p = clamp(at + along * ((float(i) + 0.5) / n - 0.5), low, high);
+        vec4 c = textureLod(u_BlockTex, p / size, lod);
+        sum += vec4(c.rgb * c.a, c.a); // see-through pixels don't darken the rest
+    }
+    if (sum.a < 0.001) {
+        return _tc_holes(middle, lod);
+    }
+#ifdef USE_FRAGMENT_DISCARD
+    return _tc_holes(vec4(sum.rgb / sum.a, mix(middle.a, sum.a / n, min(lod, 1.0))), lod);
+#else
+    return vec4(sum.rgb / sum.a, sum.a / n);
+#endif
+}
+#endif
+
 void main() {
+#ifdef TC_DEPIXELATE
+    vec4 diffuseColor = _tc_sample_terrain(v_TexCoord, v_MaterialMipBias);
+#else
     vec4 diffuseColor = texture(u_BlockTex, v_TexCoord, v_MaterialMipBias);
+#endif
 
 #ifdef USE_FRAGMENT_DISCARD
     if (diffuseColor.a < v_MaterialAlphaCutoff) {
         discard;
     }
+#ifdef TC_DEPIXELATE
+    diffuseColor.a = 1.0; // it was only there to choose the holes
+#endif
 #endif
 
     vec4 m_color = v_Color;

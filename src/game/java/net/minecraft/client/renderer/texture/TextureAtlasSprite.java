@@ -325,7 +325,8 @@ public class TextureAtlasSprite {
 
 			if (aint != null) {
 				try {
-					list.add(TextureUtil.generateMipmapData(level, this.width, aint));
+					list.add(TextureUtil.generateMipmapData(level, this.width, aint,
+							net.minecraft.client.gui.TreasureMods.depixelate() > 0));
 				} catch (Throwable throwable) {
 					CrashReport crashreport = CrashReport.makeCrashReport(throwable, "Generating mipmaps for frame");
 					CrashReportCategory crashreportcategory = crashreport.makeCategory("Frame being iterated");

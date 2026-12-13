@@ -74,6 +74,49 @@ public class TreasureMods {
 	// stand-in blocks were really modern ones (deepslate deep down, basalt in the nether...).
 	// Default ON; viaguess=0 turns it off.
 	private static boolean viaGuess = true;
+	/** Depixelate: clear far-away blocks. Samples per pixel (2, 4 or 8) where a texture is stretched; 0 = off. */
+	private static int depixelate = 0;
+	private static int appliedDepix = 0;
+	private static int appliedMips = -1;
+
+	/** Samples per pixel for the terrain shader (0 = Depixelate is off). */
+	public static int depixelate() {
+		return depixelate;
+	}
+
+	/** Mipmap levels to use: the Video Settings choice, or all 4 while Depixelate is on. */
+	public static int mipmaps(net.minecraft.client.settings.GameSettings gs) {
+		return depixelate > 0 ? 4 : gs.mipmapLevels;
+	}
+
+	/** Game start, before the block textures load: so they only have to load once. */
+	public static int bootMipmaps(net.minecraft.client.settings.GameSettings gs) {
+		try {
+			lastModsData = EagRuntime.getStorage("tcmods");
+			depixelate = userSetting("depix", "0").equals("1") ? depixSamples(userSetting("depixQ", "4")) : 0;
+			lastModsData = null;
+		} catch (Throwable t) {}
+		appliedDepix = depixelate;
+		return appliedMips = mipmaps(gs);
+	}
+
+	private static int depixSamples(String v) {
+		return v.equals("2") ? 2 : v.equals("8") ? 8 : 4;
+	}
+
+	/** Reloads the block textures when the mipmap levels changed (or always, with force); true if it did. */
+	public static boolean applyMipmaps(Minecraft mc, boolean force) {
+		int want = mipmaps(mc.gameSettings);
+		if ((want == appliedMips && !force) || mc.getTextureMapBlocks() == null) {
+			return false;
+		}
+		appliedMips = want;
+		mc.getTextureMapBlocks().setMipmapLevels(want);
+		mc.getTextureManager().bindTexture(net.minecraft.client.renderer.texture.TextureMap.LOCATION_BLOCKS_TEXTURE);
+		mc.getTextureMapBlocks().setBlurMipmapDirect(false, want > 0);
+		mc.scheduleResourcesRefresh();
+		return true;
+	}
 	public static boolean viaGuess() { return via && viaGuess; }
 	// Modern Villager Trading: the 1.14+ trading screen (trade list on the left) on servers.
 	// Default ON; viatrade=0 turns it off.
@@ -490,6 +533,8 @@ public class TreasureMods {
 			badOpt = true;
 			xCull = true;
 			viaGuess = true;
+			boolean depixOn = false;
+			int depixQ = 4;
 			viaTrade = true;
 			dynRes = false;
 			dynFov = false;
@@ -557,6 +602,8 @@ public class TreasureMods {
 				else if (k.equals("badopt")) badOpt = v.equals("1");
 				else if (k.equals("xcull")) xCull = v.equals("1");
 				else if (k.equals("viaguess")) viaGuess = v.equals("1");
+				else if (k.equals("depix")) depixOn = v.equals("1");
+				else if (k.equals("depixQ")) depixQ = depixSamples(v);
 				else if (k.equals("viatrade")) viaTrade = v.equals("1");
 				else if (k.equals("dynres")) dynRes = v.equals("1");
 				else if (k.equals("dynfov")) dynFov = v.equals("1");
@@ -609,6 +656,7 @@ public class TreasureMods {
 				else net.minecraft.client.renderer.TCExtra.parse(k, v);
 				}
 			}
+			depixelate = depixOn ? depixQ : 0;
 			net.minecraft.client.renderer.TCExtra.packOn = perfPack;
 			net.minecraft.client.renderer.TCExtra.apply();
 			applyModSettings();
@@ -700,6 +748,15 @@ public class TreasureMods {
 			if (leafCulling() != net.minecraft.block.TCLeafCulling.mode) {
 				net.minecraft.block.TCLeafCulling.mode = leafCulling();
 				if (mc.world != null && mc.renderGlobal != null) {
+					try { mc.renderGlobal.loadRenderers(); } catch (Throwable t) {}
+				}
+			}
+
+			// Depixelate changed: load the block textures again with mipmaps, and use the matching shader
+			if (depixelate != appliedDepix) {
+				boolean switched = (depixelate > 0) != (appliedDepix > 0); // else only the quality changed
+				appliedDepix = depixelate;
+				if (!applyMipmaps(mc, switched) && mc.world != null && mc.renderGlobal != null) {
 					try { mc.renderGlobal.loadRenderers(); } catch (Throwable t) {}
 				}
 			}

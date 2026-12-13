@@ -522,10 +522,11 @@ public class Minecraft implements IThreadListener {
 		this.checkGLError("Startup");
 		TCBoot.stage("tex");
 		this.textureMapBlocks = new TextureMap("textures");
-		this.textureMapBlocks.setMipmapLevels(this.gameSettings.mipmapLevels);
+		int tcMips = net.minecraft.client.gui.TreasureMods.bootMipmaps(this.gameSettings); // Depixelate needs them on
+		this.textureMapBlocks.setMipmapLevels(tcMips);
 		this.renderEngine.loadTickableTexture(TextureMap.LOCATION_BLOCKS_TEXTURE, this.textureMapBlocks);
 		this.renderEngine.bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
-		this.textureMapBlocks.setBlurMipmapDirect(false, this.gameSettings.mipmapLevels > 0);
+		this.textureMapBlocks.setBlurMipmapDirect(false, tcMips > 0);
 		this.modelManager = new ModelManager(this.textureMapBlocks);
 		TCBoot.stage("models");
 		this.mcResourceManager.registerReloadListener(this.modelManager);

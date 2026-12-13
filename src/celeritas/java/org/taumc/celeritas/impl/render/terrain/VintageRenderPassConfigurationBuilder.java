@@ -24,7 +24,7 @@ public class VintageRenderPassConfigurationBuilder {
         @Override
         public void setup() {
             // Forcefully reset the mipmap state to the expected value for terrain. Mods sometimes manage to corrupt it.
-            boolean mipped = Minecraft.getMinecraft().gameSettings.mipmapLevels > 0;
+            boolean mipped = net.minecraft.client.gui.TreasureMods.mipmaps(Minecraft.getMinecraft().gameSettings) > 0;
             Minecraft.getMinecraft().getTextureManager().bindTexture(TextureMap.LOCATION_BLOCKS_TEXTURE);
             ((AbstractTexture) Minecraft.getMinecraft().getTextureManager().getTexture(TextureMap.LOCATION_BLOCKS_TEXTURE)).setBlurMipmapDirect(false, mipped);
         }
@@ -40,6 +40,14 @@ public class VintageRenderPassConfigurationBuilder {
 
         if (CeleritasVintage.options().quality.chunkFadeInDuration > 0) {
             extraDefines.put("CHUNK_FADE_IN_DURATION_MS", String.valueOf(CeleritasVintage.options().quality.chunkFadeInDuration));
+        }
+
+        // Treasure Client: Depixelate (clear far-away blocks)
+        int depixelate = net.minecraft.client.gui.TreasureMods.depixelate();
+        if (depixelate > 0) {
+            extraDefines.put("TC_DEPIXELATE", String.valueOf(depixelate));
+            // the atlas lines its pictures up to the smallest mipmap (16 pixels, less with tiny-texture packs)
+            extraDefines.put("TC_DEPIX_CELL", (1 << Minecraft.getMinecraft().getTextureMapBlocks().getMipmapLevels()) + ".0");
         }
 
         return TerrainRenderPass.builder().extraDefines(extraDefines).pipelineState(MIPMAP_CONTROLLED_STATE).vertexType(vertexType).primitiveType(QuadPrimitiveType.TRIANGULATED);
