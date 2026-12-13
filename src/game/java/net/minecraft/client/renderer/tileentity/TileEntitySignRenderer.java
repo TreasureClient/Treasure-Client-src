@@ -19,9 +19,80 @@ public class TileEntitySignRenderer extends TileEntitySpecialRenderer<TileEntity
 	/** The ModelSign instance for use in this renderer */
 	private final ModelSign model = new ModelSign();
 
+	/** Treasure Client: modern signs. The board is in the world mesh, so only the text is drawn here. */
+	private void drawGen(TileEntitySign sign, net.minecraft.block.BlockViaGenSign block, double x, double y, double z,
+			int breaking) {
+		boolean editing = net.minecraft.client.gui.inventory.GuiEditSign.tcDrawing;
+		double distSq = x * x + y * y + z * z;
+		if (breaking >= 0 || !editing && !net.minecraft.client.renderer.TCFastText.drawSignText(distSq)) {
+			return;
+		}
+		net.minecraft.block.state.IBlockState state = sign.getWorld().getBlockState(sign.getPos());
+		if (state.getBlock() != block) {
+			return;
+		}
+		float angle = block.angle(state);
+		boolean wall = block.onWall(state), hanging = block.isHanging();
+		double cx = x + 0.5, cz = z + 0.5;
+		if (wall) {
+			double a = Math.toRadians(angle);
+			cx += Math.sin(a) * 0.4375;
+			cz -= Math.cos(a) * 0.4375;
+		}
+		if (!editing && !net.minecraft.client.renderer.TCExtraCulling.signFrontVisible(cx, cz, angle)) {
+			return;
+		}
+		GlStateManager.pushMatrix();
+		GlStateManager.translate((float) x + 0.5F, (float) y + 0.5F, (float) z + 0.5F);
+		GlStateManager.rotate(-angle, 0.0F, 1.0F, 0.0F);
+		if (wall) {
+			GlStateManager.translate(0.0F, -0.3125F, -0.4375F);
+		}
+		if (editing) {
+			// the edit screen has no world mesh: show a plain board behind the text
+			this.bindTexture(SIGN_TEXTURE);
+			GlStateManager.enableRescaleNormal();
+			GlStateManager.pushMatrix();
+			GlStateManager.scale(0.6666667F, -0.6666667F, -0.6666667F);
+			this.model.signStick.showModel = !wall && !hanging;
+			this.model.renderSign();
+			GlStateManager.popMatrix();
+		}
+		float scale = 0.010416667F;
+		int line = 10;
+		if (hanging && !editing) {
+			GlStateManager.translate(0.0F, -0.195F, 0.073F);
+			scale = 0.0140625F;
+			line = 9;
+		} else {
+			GlStateManager.translate(0.0F, 0.33333334F, 0.046666667F);
+		}
+		GlStateManager.scale(scale, -scale, scale);
+		EaglercraftGPU.glNormal3f(0.0F, 0.0F, -scale);
+		GlStateManager.depthMask(false);
+		FontRenderer font = this.getFontRenderer();
+		for (int j = 0; j < sign.signText.length; ++j) {
+			if (sign.signText[j] != null) {
+				String s = net.minecraft.client.renderer.TCFastText.signLine(sign, j, font);
+				if (j == sign.lineBeingEdited) {
+					s = "> " + s + " <";
+				}
+				font.drawString(s, -font.getStringWidth(s) / 2, j * line - sign.signText.length * line / 2, 0);
+			}
+		}
+		GlStateManager.depthMask(true);
+		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+		GlStateManager.popMatrix();
+	}
+
 	public void func_192841_a(TileEntitySign p_192841_1_, double p_192841_2_, double p_192841_4_, double p_192841_6_,
 			float p_192841_8_, int p_192841_9_, float p_192841_10_) {
 		Block block = p_192841_1_.getBlockType();
+		if (block instanceof net.minecraft.block.BlockViaGenSign) {
+			this.drawGen(p_192841_1_, (net.minecraft.block.BlockViaGenSign) block, p_192841_2_, p_192841_4_,
+					p_192841_6_, p_192841_9_);
+			return;
+		}
 		GlStateManager.pushMatrix();
 		float f = 0.6666667F;
 		// Treasure Client (Extra Culling): which way the text faces, and the board's centre

@@ -267,7 +267,19 @@ public final class TuffViaBlocks {
 		} catch (Throwable t) {
 			// fall back to a normal block update below
 		}
-		mc.world.setBlockState(new BlockPos(x, y, z), state, 2);
+		BlockPos pos = new BlockPos(x, y, z);
+		// a sign's text came with the old look-alike: take it along
+		net.minecraft.tileentity.TileEntity sign = state.getBlock() instanceof net.minecraft.block.BlockViaGenSign
+				? mc.world.getTileEntity(pos)
+				: null;
+		mc.world.setBlockState(pos, state, 2);
+		if (sign instanceof net.minecraft.tileentity.TileEntitySign) {
+			net.minecraft.tileentity.TileEntity now = mc.world.getTileEntity(pos);
+			if (now != sign && now instanceof net.minecraft.tileentity.TileEntitySign) {
+				net.minecraft.util.text.ITextComponent[] from = ((net.minecraft.tileentity.TileEntitySign) sign).signText;
+				System.arraycopy(from, 0, ((net.minecraft.tileentity.TileEntitySign) now).signText, 0, from.length);
+			}
+		}
 	}
 
 	// Blocks written by the fast path that still need a redraw: a box inside one chunk.
@@ -378,6 +390,13 @@ public final class TuffViaBlocks {
 			int br = s.indexOf('[');
 			String name = (br >= 0) ? s.substring(0, br) : s;
 			String props = (br >= 0) ? s.substring(br) : "";
+			// the general modern blocks know every state, so they go first (an older block of the
+			// same name, such as the lantern, can only show one look)
+			IBlockState gen = net.minecraft.block.BlockViaGen
+					.resolve(name.startsWith("minecraft:") ? name.substring(10) : name, props);
+			if (gen != null) {
+				return gen;
+			}
 			Block b = Block.getBlockFromName(name);
 			if (b == null && name.contains("waxed_")) {
 				b = Block.getBlockFromName(name.replace("waxed_", "")); // waxed copper looks the same

@@ -1728,6 +1728,12 @@ public class Block {
 			registerBlock(ViaBlocks.CROSS_FIRST_ID + i, ViaBlocks.CROSS_NAMES[i], cross);
 			ViaBlocks.CROSS[i] = cross;
 		}
+		// Every other modern block (leaf litter, cherry stairs, candles, signs...), from one table.
+		BlockViaGen.registerAll();
+	}
+
+	static void registerGen(int id, String name, Block block) {
+		registerBlock(id, name, block);
 	}
 
 	private static void registerBlock(int id, ResourceLocation textualID, Block block_) {

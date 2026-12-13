@@ -18,6 +18,9 @@ import net.minecraft.util.ChatAllowedCharacters;
 import net.minecraft.util.text.TextComponentString;
 
 public class GuiEditSign extends GuiScreenVisualViewport {
+	/** Treasure Client: this screen is drawing its sign right now (modern signs need a board then). */
+	public static boolean tcDrawing;
+
 	/** Reference to the sign object. */
 	private final TileEntitySign tileSign;
 
@@ -131,6 +134,10 @@ public class GuiEditSign extends GuiScreenVisualViewport {
 			float f1 = (float) (this.tileSign.getBlockMetadata() * 360) / 16.0F;
 			GlStateManager.rotate(f1, 0.0F, 1.0F, 0.0F);
 			GlStateManager.translate(0.0F, -1.0625F, 0.0F);
+		} else if (block instanceof net.minecraft.block.BlockViaGenSign) {
+			GlStateManager.rotate(((net.minecraft.block.BlockViaGenSign) block)
+					.angle(this.mc.world.getBlockState(this.tileSign.getPos())), 0.0F, 1.0F, 0.0F);
+			GlStateManager.translate(0.0F, -1.0625F, 0.0F);
 		} else {
 			int i = this.tileSign.getBlockMetadata();
 			float f2 = 0.0F;
@@ -155,7 +162,12 @@ public class GuiEditSign extends GuiScreenVisualViewport {
 			this.tileSign.lineBeingEdited = this.editLine;
 		}
 
-		TileEntityRendererDispatcher.instance.renderTileEntityAt(this.tileSign, -0.5D, -0.75D, -0.5D, 0.0F);
+		tcDrawing = true;
+		try {
+			TileEntityRendererDispatcher.instance.renderTileEntityAt(this.tileSign, -0.5D, -0.75D, -0.5D, 0.0F);
+		} finally {
+			tcDrawing = false;
+		}
 		this.tileSign.lineBeingEdited = -1;
 		GlStateManager.popMatrix();
 		super.drawScreen0(mouseX, mouseY, partialTicks);

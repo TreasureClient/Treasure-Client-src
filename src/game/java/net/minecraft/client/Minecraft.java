@@ -505,6 +505,7 @@ public class Minecraft implements IThreadListener {
 		this.mcResourceManager.registerReloadListener(this.standardGalacticFontRenderer);
 		this.mcResourceManager.registerReloadListener(new GrassColorReloadListener());
 		this.mcResourceManager.registerReloadListener(new FoliageColorReloadListener());
+		this.mcResourceManager.registerReloadListener(new net.minecraft.client.resources.DryFoliageColorReloadListener());
 		this.mouseHelper = new MouseHelper();
 		this.checkGLError("Pre startup");
 		GlStateManager.enableTexture2D();

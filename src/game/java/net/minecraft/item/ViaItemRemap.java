@@ -56,6 +56,12 @@ public final class ViaItemRemap {
 		addBlockNames(ex, net.minecraft.block.ViaBlocks.EXTRA_NAMES);
 		addBlockNames(ex, net.minecraft.block.ViaBlocks.TRAPDOOR_NAMES);
 		addBlockNames(ex, net.minecraft.block.ViaBlocks.CROSS_NAMES);
+		net.minecraft.block.BlockViaGen.Type[] gen = net.minecraft.block.BlockViaGen.TYPES;
+		String[] genNames = new String[gen.length];
+		for (int i = 0; i < gen.length; i++) {
+			genNames[i] = gen[i].name;
+		}
+		addBlockNames(ex, genNames);
 		exactNames = ex;
 		List<String[]> p = new ArrayList<String[]>();
 		for (int i = 0; i < ViaItems.NAMES.length; i++) {
@@ -465,6 +471,12 @@ public final class ViaItemRemap {
 	/** The item form of one of our modern blocks, or null. */
 	private static Item blockItem(String name) {
 		try {
+			// (1.12 uses the names "stone_stairs" and "pumpkin" for other blocks)
+			net.minecraft.block.BlockViaGen.Type gen = net.minecraft.block.BlockViaGen.type(name);
+			Item genItem = gen == null ? null : gen.parts[0].item();
+			if (genItem != null) {
+				return genItem;
+			}
 			net.minecraft.block.Block b = net.minecraft.block.Block.getBlockFromName(name);
 			if (b == null || net.minecraft.block.Block.getIdFromBlock(b) < net.minecraft.block.ViaBlocks.FIRST_ID) {
 				return null;
@@ -519,7 +531,11 @@ public final class ViaItemRemap {
 	public static String modernId(Item item) {
 		String n = null;
 		if (item instanceof ItemBlock) {
-			n = blockName(((ItemBlock) item).getBlock());
+			net.minecraft.block.Block b = ((ItemBlock) item).getBlock();
+			if (b instanceof net.minecraft.block.BlockViaGen && ((net.minecraft.block.BlockViaGen) b).type.has('N')) {
+				return null; // newer than 1.21.11
+			}
+			n = blockName(b);
 		} else if (item != null) {
 			for (int i = 0; i < ViaItems.ITEMS.length; i++) {
 				if (ViaItems.ITEMS[i] == item) {
@@ -544,6 +560,9 @@ public final class ViaItemRemap {
 
 	/** The name of one of our modern blocks (a double slab gives its slab), or null. */
 	private static String blockName(net.minecraft.block.Block b) {
+		if (b instanceof net.minecraft.block.BlockViaGen) {
+			return ((net.minecraft.block.BlockViaGen) b).type.name;
+		}
 		String n = find(b, net.minecraft.block.ViaBlocks.BLOCKS, net.minecraft.block.ViaBlocks.NAMES);
 		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.SLAB_HALF, net.minecraft.block.ViaBlocks.SLAB_NAMES);
 		if (n == null) n = find(b, net.minecraft.block.ViaBlocks.SLAB_DOUBLE, net.minecraft.block.ViaBlocks.SLAB_NAMES);
@@ -566,7 +585,14 @@ public final class ViaItemRemap {
 
 	/** Pick block on a modern block that has no block item of its own (pink petals, pointed dripstone...). */
 	public static ItemStack pick(net.minecraft.block.Block b) {
-		Item it = ViaItems.getByName(blockName(b));
+		String name = blockName(b);
+		Item it = ViaItems.getByName(name);
+		if (it == null && name != null) {
+			// "cherry_wall_sign", "soul_wall_torch", "tube_coral_wall_fan": the item has no "wall"
+			it = ViaItems.getByName(name.replace("_wall", ""));
+			if (it == null) it = blockItem(name);
+			if (it == null) it = blockItem(name.replace("_wall", ""));
+		}
 		return it == null ? ItemStack.field_190927_a : new ItemStack(it);
 	}
 

@@ -60,7 +60,14 @@ public class ItemModelMesher {
 
 	@Nullable
 	protected IBakedModel getItemModel(Item item, int meta) {
-		return this.tcFast.get(this.getIndex(item, meta));
+		IBakedModel m = this.tcFast.get(this.getIndex(item, meta));
+		if (m == null) {
+			m = TCGenModels.getItem(item); // Treasure Client: a general modern block
+			if (m != null) {
+				this.tcFast.put(this.getIndex(item, meta), m);
+			}
+		}
+		return m;
 	}
 
 	private int getIndex(Item item, int meta) {

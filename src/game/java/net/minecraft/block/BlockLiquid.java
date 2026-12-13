@@ -125,6 +125,9 @@ public abstract class BlockLiquid extends Block {
 		} else if (this.blockMaterial == Material.WATER && tcNext.getBlock() instanceof BlockViaCross
 				&& ((BlockViaCross) tcNext.getBlock()).tcInWater) {
 			return false; // Treasure Client: kelp/seagrass/coral stand in water, no water wall around them
+		} else if (this.blockMaterial == Material.WATER && tcNext.getBlock() instanceof BlockViaGen
+				&& ((BlockViaGen) tcNext.getBlock()).type.has('W')) {
+			return false;
 		} else {
 			return side == EnumFacing.UP ? true : super.shouldSideBeRendered(blockState, blockAccess, pos, side);
 		}

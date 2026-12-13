@@ -175,6 +175,10 @@ public class BlockModelShapes {
 	}
 
 	public IBakedModel getModelForState(IBlockState state) {
+		if (state.getBlock() instanceof net.minecraft.block.BlockViaGen) {
+			IBakedModel gen = TCGenModels.get(state); // Treasure Client: built when first seen
+			return gen == null ? this.modelManager.getMissingModel() : gen;
+		}
 		IBakedModel ibakedmodel = this.bakedModelStore.get(state);
 
 		if (ibakedmodel == null) {
@@ -190,6 +194,7 @@ public class BlockModelShapes {
 
 	public void reloadModels() {
 		this.bakedModelStore.clear();
+		TCGenModels.clear();
 
 		for (Entry<IBlockState, ModelResourceLocation> entry : this.blockStateMapper.putAllStateModelLocations()
 				.entrySet()) {
@@ -215,6 +220,10 @@ public class BlockModelShapes {
 				Blocks.SILVER_SHULKER_BOX, Blocks.CYAN_SHULKER_BOX, Blocks.PURPLE_SHULKER_BOX, Blocks.BLUE_SHULKER_BOX,
 				Blocks.BROWN_SHULKER_BOX, Blocks.GREEN_SHULKER_BOX, Blocks.RED_SHULKER_BOX, Blocks.BLACK_SHULKER_BOX,
 				Blocks.BED);
+		// Treasure Client: the general modern blocks have no model files (see TCGenModels)
+		for (net.minecraft.block.BlockViaGen.Type type : net.minecraft.block.BlockViaGen.TYPES) {
+			this.registerBuiltInBlocks(type.parts);
+		}
 		this.registerBlockWithStateMapper(Blocks.STONE, (new StateMap.Builder()).withName(BlockStone.VARIANT).build());
 		this.registerBlockWithStateMapper(Blocks.PRISMARINE,
 				(new StateMap.Builder()).withName(BlockPrismarine.VARIANT).build());

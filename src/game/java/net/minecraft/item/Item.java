@@ -563,6 +563,12 @@ public class Item {
 				registerItemBlock(net.minecraft.block.ViaBlocks.CROSS[viaC]);
 			}
 		}
+		// Treasure Client — the general modern blocks that have no item in ViaItems.
+		for (int viaG = 0; viaG < net.minecraft.block.BlockViaGen.TYPES.length; viaG++) {
+			if (net.minecraft.block.BlockViaGen.TYPES[viaG].has('I')) {
+				registerItemBlock(net.minecraft.block.BlockViaGen.TYPES[viaG].parts[0]);
+			}
+		}
 		registerItemBlock(Blocks.STONE,
 				(new ItemMultiTexture(Blocks.STONE, Blocks.STONE, new ItemMultiTexture.Mapper() {
 					public String apply(ItemStack p_apply_1_) {

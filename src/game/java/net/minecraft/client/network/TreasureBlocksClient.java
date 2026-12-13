@@ -165,12 +165,26 @@ public final class TreasureBlocksClient {
 				continue;
 			}
 			String n = rl.getResourcePath();
-			out.add(n);
-			if (n.contains("copper") && !n.startsWith("waxed_")) {
-				out.add("waxed_" + n);
+			if (b instanceof net.minecraft.block.BlockViaGen) {
+				continue; // below: a block that takes several ids is one name
 			}
+			addName(out, n);
+		}
+		// leaf litter, cherry stairs, candles, signs... (older look-alikes of the same name come first)
+		for (net.minecraft.block.BlockViaGen.Type t : net.minecraft.block.BlockViaGen.TYPES) {
+			addName(out, t.name);
 		}
 		return out;
+	}
+
+	private static void addName(List<String> out, String n) {
+		if (out.contains(n)) {
+			return;
+		}
+		out.add(n);
+		if ((n.contains("copper") || n.endsWith("lightning_rod")) && !n.startsWith("waxed_")) {
+			out.add("waxed_" + n);
+		}
 	}
 
 	/** A {@code treasure:blocks} message. */

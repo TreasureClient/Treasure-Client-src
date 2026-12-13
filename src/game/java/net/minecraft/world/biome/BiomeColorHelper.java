@@ -50,6 +50,37 @@ public class BiomeColorHelper {
 		return getColorAtPos(blockAccess, pos, WATER_COLOR);
 	}
 
+	/** Treasure Client: dry_foliage.png (leaf litter), 256x256; null until it's loaded. */
+	public static int[] tcDryFoliage;
+
+	private static final BiomeColorHelper.ColorResolver DRY_FOLIAGE_COLOR = new BiomeColorHelper.ColorResolver() {
+		public int getColorAtPos(Biome biome, BlockPos blockPosition) {
+			int id = Biome.getIdForBiome(biome);
+			if (id == 6 || id == 134 || id == 29 || id == 157) {
+				return 0x7B5334; // swamps and dark forests
+			}
+			if (id == 131) {
+				return 0xA0A69C; // pale garden (ViaBackwards sends it as this biome)
+			}
+			return tcDryColor(biome.getTemperature(), biome.getRainfall());
+		}
+	};
+
+	private static int tcDryColor(float temperature, float rainfall) {
+		if (tcDryFoliage == null || tcDryFoliage.length < 65536) {
+			return 0x9B7A4B;
+		}
+		double t = Math.max(0.0F, Math.min(1.0F, temperature));
+		double r = Math.max(0.0F, Math.min(1.0F, rainfall)) * t;
+		return tcDryFoliage[(int) ((1.0D - r) * 255.0D) << 8 | (int) ((1.0D - t) * 255.0D)] & 0xFFFFFF;
+	}
+
+	/** Treasure Client: the colour of leaf litter here. */
+	public static int tcDryFoliageAt(IBlockAccess blockAccess, BlockPos pos) {
+		return blockAccess == null || pos == null ? tcDryColor(0.8F, 0.4F)
+				: getColorAtPos(blockAccess, pos, DRY_FOLIAGE_COLOR);
+	}
+
 	public interface ColorResolver {
 		int getColorAtPos(Biome biome, BlockPos blockPosition);
 	}
