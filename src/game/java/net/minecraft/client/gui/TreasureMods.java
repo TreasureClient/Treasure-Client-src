@@ -307,28 +307,15 @@ public class TreasureMods {
 	private static long lastForwardTapTime = 0L;
 	private static boolean doubleTapLatched = false;
 
-	// ---- F6 item-NBT dump (diagnostic for building ViaItems) ----
-	// Press F6 to print the item you're hovering (in a container), holding on the
+	// ---- ".viadump" item-NBT dump (diagnostic for building ViaItems) ----
+	// Prints the item you're hovering (in a container), holding on the
 	// cursor, or in your main hand — registry name + display name + full NBT — to
 	// chat and the console. This reveals whether a server's down-mapped modern
 	// item (e.g. a mace shown as an axe) still carries its modern identity in NBT.
-	private static boolean dumpKeyWasDown = false;
-
-	/** Key-triggered dump (backslash "\"). Chat command ".viadump" is the reliable path. */
-	private static void dumpHeldItemOnKey(Minecraft mc) {
-		try {
-			boolean down = net.lax1dude.eaglercraft.Keyboard.isKeyDown(net.lax1dude.eaglercraft.Keyboard.KEY_BACKSLASH);
-			if (down && !dumpKeyWasDown) {
-				dumpHeldItem(mc);
-			}
-			dumpKeyWasDown = down;
-		} catch (Throwable t) {}
-	}
-
 	/**
 	 * Print the item you're hovering (in a container), holding on the cursor, or
 	 * in your main hand — registry name + display name + full NBT — to chat and
-	 * the console. Triggered by the chat command ".viadump" or the "\" key.
+	 * the console. Triggered by the chat command ".viadump".
 	 */
 	public static void dumpHeldItem(Minecraft mc) {
 		try {
@@ -773,7 +760,6 @@ public class TreasureMods {
 			// Treasure Client — apply any pending TuffX+ ViaBlocks overrides (modern
 			// blocks streamed by real servers) + the F6 item-NBT dump diagnostic.
 			try { net.minecraft.client.network.TuffViaBlocks.tick(); } catch (Throwable t) {}
-			dumpHeldItemOnKey(mc);
 
 			// Treasure Client — tell the overlay whether we're in a world, so the
 			// out-of-game Mod Menu can show the theme background (and the in-game Mod
