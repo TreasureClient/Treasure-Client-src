@@ -35,6 +35,14 @@ public class ItemBlock extends Item {
 	 */
 	public EnumActionResult onItemUse(EntityPlayer stack, World playerIn, BlockPos worldIn, EnumHand pos,
 			EnumFacing hand, float facing, float hitX, float hitY) {
+		if (playerIn.isRemote) {
+			// Treasure Client: modern blocks follow the modern placing rules (see TCModernPlace)
+			EnumActionResult tc = net.minecraft.client.network.TCModernPlace.use(stack, playerIn, worldIn, hand, facing,
+					hitX, hitY, stack.getHeldItem(pos), this.block);
+			if (tc != null) {
+				return tc;
+			}
+		}
 		IBlockState iblockstate = playerIn.getBlockState(worldIn);
 		Block block = iblockstate.getBlock();
 

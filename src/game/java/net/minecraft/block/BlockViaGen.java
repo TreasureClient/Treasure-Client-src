@@ -113,6 +113,11 @@ public class BlockViaGen extends Block {
 			return this.parts[variant >> 4].getStateFromMeta(variant & 15);
 		}
 
+		/** A variant with one property changed (unknown ones change nothing). */
+		public int with(int variant, String property, String value) {
+			return this.kind.with(variant, property, value);
+		}
+
 		public boolean has(char flag) {
 			return this.flags.indexOf(flag) >= 0;
 		}
@@ -602,7 +607,8 @@ public class BlockViaGen extends Block {
 		EnumFacing f;
 		if (n.endsWith("_stairs") || n.endsWith("_fence_gate")) {
 			f = look;
-		} else if (n.endsWith("lightning_rod") || n.equals("shulker_box")) {
+		} else if (n.endsWith("lightning_rod") || n.equals("shulker_box") || n.endsWith("_bud")
+				|| n.equals("amethyst_cluster")) {
 			f = clicked;
 		} else if (n.endsWith("_button") || n.equals("grindstone")) {
 			f = clicked.getAxis() == EnumFacing.Axis.Y ? look : clicked;
