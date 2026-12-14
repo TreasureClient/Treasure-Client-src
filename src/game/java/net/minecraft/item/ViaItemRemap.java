@@ -591,7 +591,7 @@ public final class ViaItemRemap {
 	}
 
 	/** The name of one of our modern blocks (a double slab gives its slab), or null. */
-	private static String blockName(net.minecraft.block.Block b) {
+	public static String blockName(net.minecraft.block.Block b) {
 		if (b instanceof net.minecraft.block.BlockViaGen) {
 			return ((net.minecraft.block.BlockViaGen) b).type.name;
 		}

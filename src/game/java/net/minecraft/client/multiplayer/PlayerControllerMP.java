@@ -418,7 +418,9 @@ public class PlayerControllerMP {
 				if (!flag && itemstack.getItem() instanceof ItemBlock) {
 					ItemBlock itemblock = (ItemBlock) itemstack.getItem();
 
-					if (!itemblock.canPlaceBlockOnSide(worldIn, stack, pos, player, itemstack)) {
+					// (Treasure Client: for a modern block only the server knows, so it always gets the click)
+					if (!itemblock.canPlaceBlockOnSide(worldIn, stack, pos, player, itemstack)
+							&& !net.minecraft.client.network.TCModernPlace.handles(itemblock.getBlock())) {
 						return EnumActionResult.FAIL;
 					}
 				}
