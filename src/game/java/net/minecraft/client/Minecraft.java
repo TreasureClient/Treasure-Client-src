@@ -1086,11 +1086,15 @@ public class Minecraft implements IThreadListener {
 		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && !Display.isActive()) {
 			// Treasure Client: Dynamic FPS, a low frame rate while another window is focused
 			Display.setVSync(false);
+			tcHoldDown(net.minecraft.client.gui.TreasureMods.backgroundFps());
 			Display.update(net.minecraft.client.gui.TreasureMods.backgroundFps());
 		} else if (net.minecraft.client.gui.TreasureMods.fpsReducerIdle()) {
 			// Treasure Client: FPS Reducer, a low frame rate while nobody touches the keyboard or mouse
 			Display.setVSync(false);
+			tcHoldDown(net.minecraft.client.gui.TreasureMods.idleFps());
 			Display.update(net.minecraft.client.gui.TreasureMods.idleFps());
+		} else if (tcHoldDown(0)) {
+			// (never true: tcHoldDown(0) only marks this frame as running at full speed again)
 		} else if (!this.gameSettings.enableVsync && this.isFramerateLimitBelowMax()) {
 			Display.update(TCCalmFps.cap(this, this.getLimitFramerate()));
 		} else {
@@ -1123,6 +1127,17 @@ public class Minecraft implements IThreadListener {
 				this.resize(this.displayWidth, this.displayHeight);
 			}
 		}
+	}
+
+	/**
+	 * Treasure Client: while FPS Reducer or Dynamic FPS holds the frame rate at {@code fps}, packets
+	 * get up to half of each (long) frame, at most 100 ms; 0 = full speed again. Always returns
+	 * false (it is called inside the frame limit choice in updateDisplay).
+	 */
+	private boolean tcHoldDown(int fps) {
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcHeldDownBudgetNs = fps <= 0 ? 0L
+				: Math.min(100000000L, 500000000L / fps);
+		return false;
 	}
 
 	/**

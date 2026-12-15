@@ -264,15 +264,34 @@ public class WebSocketNetworkManager extends NetworkManager {
 	/** Video Settings: packet time per frame (more when packets pile up). */
 	public static long tcBaseBudgetNs = 4000000L;
 
+	/**
+	 * Treasure Client: packet time per frame while FPS Reducer (idle) or Dynamic FPS (window not
+	 * focused) holds the frame rate down, else 0. Those frames wait most of their time anyway.
+	 * They used to get the same few ms as a 60 fps frame, so at 10 fps or less on a busy server
+	 * packets arrived faster than they were handled. After a few minutes AFK thousands were
+	 * waiting, and the game froze for seconds at a time to catch up (5 fps, 5 s ping).
+	 */
+	public static long tcHeldDownBudgetNs;
+
+	/** The longest a frame spends on packets when thousands are waiting (it used to have no limit). */
+	private static final long TC_CATCH_UP_NS = 40000000L;
+
 	private static long tcBudgetNs(int backlog) {
 		// Treasure Client: Frame Pacing gives packets less time while frames are missing the refresh
 		long base = net.minecraft.client.TCFramePacer.packetBudgetNs(tcBaseBudgetNs);
+		if (tcHeldDownBudgetNs > base) base = tcHeldDownBudgetNs;
+		if (backlog >= TC_MAX_BACKLOG) return Math.max(base * 4L, TC_CATCH_UP_NS);
 		if (backlog < 200) return base;
 		if (backlog < 1000) return base * 2L;
 		return base * 4L;
 	}
 
 	/** True while packets are waiting for a later frame. */
+	/** Treasure Client (.lag): packets waiting right now. */
+	public int tcBacklogSize() {
+		return tcBacklog.size();
+	}
+
 	public boolean tcHasBacklog() {
 		return !tcBacklog.isEmpty() || webSocketClient.availableBinaryFrames() > 0;
 	}
@@ -311,7 +330,10 @@ public class WebSocketNetworkManager extends NetworkManager {
 			return;
 		}
 
-		boolean spread = !tcDrainAll && tcSpreadBursts && isChannelOpen() && tcBacklog.size() < TC_MAX_BACKLOG
+		// Treasure Client: also when thousands are waiting. That used to handle the whole queue in one
+		// frame with no time limit, which froze the game for seconds on a slow device, and more
+		// piled up meanwhile; now such frames get up to 40 ms of packets (TC_CATCH_UP_NS) instead.
+		boolean spread = !tcDrainAll && tcSpreadBursts && isChannelOpen()
 				&& nethandler instanceof net.minecraft.client.network.NetHandlerPlayClient;
 		long start = net.lax1dude.eaglercraft.EagRuntime.nanoTime();
 		long deadline = start + tcBudgetNs(tcBacklog.size()) - tcFrameUsedNs;

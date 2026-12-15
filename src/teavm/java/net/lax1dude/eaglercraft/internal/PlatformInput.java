@@ -314,6 +314,7 @@ public class PlatformInput {
 		canvas.addEventListener("mousedown", mousedown = new EventListener<MouseEvent>() {
 			@Override
 			public void handleEvent(MouseEvent evt) {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput(); // Treasure Client: FPS Reducer wakes on any input
 				evt.preventDefault();
 				evt.stopPropagation();
 				if(tryGrabCursorHook()) return;
@@ -351,6 +352,7 @@ public class PlatformInput {
 		canvas.addEventListener("mousemove", mousemove = new EventListener<MouseEvent>() {
 			@Override
 			public void handleEvent(MouseEvent evt) {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput(); // Treasure Client: FPS Reducer wakes on any input
 				evt.preventDefault();
 				evt.stopPropagation();
 				mouseX = (int)(getOffsetX(evt, touchOffsetXTeaVM) * windowDPI);
@@ -391,6 +393,8 @@ public class PlatformInput {
 		win.addEventListener("keydown", keydown = new EventListener<KeyboardEvent>() {
 			@Override
 			public void handleEvent(KeyboardEvent evt) {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput(); // Treasure Client: FPS Reducer wakes on any input
+				isWindowFocused = true; // a key press means the window has focus (Dynamic FPS)
 				// Treasure Client: if the user is typing in one of the overlay's own
 				// text inputs (Mod Menu search, relay code fields, etc.), let the
 				// browser handle the key normally and don't consume it as a game key.
@@ -452,6 +456,7 @@ public class PlatformInput {
 		win.addEventListener("keyup", keyup = new EventListener<KeyboardEvent>() {
 			@Override
 			public void handleEvent(KeyboardEvent evt) {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput(); // Treasure Client: FPS Reducer wakes on any input
 				if(tcOverlayInputFocused()) {
 					return;
 				}
@@ -505,6 +510,7 @@ public class PlatformInput {
 		canvas.addEventListener("wheel", wheel = new EventListener<WheelEvent>() {
 			@Override
 			public void handleEvent(WheelEvent evt) {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput(); // Treasure Client: FPS Reducer wakes on any input
 				// Treasure Client: when the mod menu is open, let the browser scroll
 				// it instead of consuming the wheel as a game (hotbar) scroll.
 				if(tcMenuOpen()) {
