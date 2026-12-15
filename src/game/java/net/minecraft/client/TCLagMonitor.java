@@ -563,7 +563,15 @@ public class TCLagMonitor {
 		reportWindow(now, logicNs);
 		Minecraft tcMc = Minecraft.getMinecraft();
 		if (total > 2000L) {
-			// the tab was hidden or the computer slept (53 s once): not lag, and it ruined the averages
+			// the tab was hidden or the computer slept (53 s once): not lag, and it ruined the averages.
+			// But with the window focused and in a world it is a real freeze: count it for .lag
+			if (total < 60000L && tcMc0().world != null && net.lax1dude.eaglercraft.Display.isActive()) {
+				++freezes;
+				if (total > freezeMaxMs) {
+					freezeMaxMs = total;
+					freezeWaiting = packetsWaiting();
+				}
+			}
 			skipFrame = false;
 			clearParts();
 			return;
@@ -1014,6 +1022,26 @@ public class TCLagMonitor {
 
 	/** The frame that printed the .lag report itself (writing it to chat isn't gameplay lag). */
 	private static boolean skipFrame;
+	/** Frames over 2 s with the window focused (a hidden tab isn't counted), the longest, and packets waiting then. */
+	private static int freezes, freezeWaiting;
+	private static long freezeMaxMs;
+
+	private static Minecraft tcMc0() {
+		return Minecraft.getMinecraft();
+	}
+
+	private static int packetsWaiting() {
+		try {
+			Minecraft mc = Minecraft.getMinecraft();
+			if (mc.player != null && mc.player.connection != null && mc.player.connection
+					.getNetworkManager() instanceof net.lax1dude.eaglercraft.socket.WebSocketNetworkManager) {
+				return ((net.lax1dude.eaglercraft.socket.WebSocketNetworkManager) mc.player.connection
+						.getNetworkManager()).tcBacklogSize();
+			}
+		} catch (Throwable t) {
+		}
+		return -1;
+	}
 
 	/** Leave this frame out of the report (logging in to a server waits for the server, not the game). */
 	public static void skipThisFrame() {
@@ -1416,6 +1444,10 @@ public class TCLagMonitor {
 		}
 		if (worstMinute >= 0 && worstMinute >= from) {
 			say(mc, "§7Worst spike: " + row(worstRow));
+		}
+		if (freezes > 0) {
+			say(mc, "§cFreezes over 2 s: §f" + freezes + "§7, longest §f" + freezeMaxMs + "ms§7 (packets waiting: §f"
+					+ freezeWaiting + "§7)");
 		}
 		if (frames > 0) {
 			// every frame, not only spikes: shows why the game is slow when it is slow all the time

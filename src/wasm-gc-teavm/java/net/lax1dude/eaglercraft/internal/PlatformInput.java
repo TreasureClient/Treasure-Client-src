@@ -353,6 +353,7 @@ public class PlatformInput {
 	static void handleJSEvent(PlatformRuntime.JSEagRuntimeEvent evt) {
 		switch(evt.getEventType() & 31) {
 			case EVENT_INPUT_MOUSE: {
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput(); // Treasure Client: FPS Reducer wakes on any mouse use
 				JSMouseEvent obj = evt.getEventObj();
 				int type = obj.getEventType();
 				int posX = (int)(obj.getPosX() * windowDPI);
@@ -397,6 +398,10 @@ public class PlatformInput {
 				break;
 			}
 			case EVENT_INPUT_KEYBOARD: {
+				// Treasure Client: any key wakes FPS Reducer, and a key press means the window has focus
+				// (Dynamic FPS stayed at the background rate when the browser missed the focus event)
+				net.lax1dude.eaglercraft.Mouse.tcNoteInput();
+				isWindowFocused = true;
 				JSKeyEvent obj = evt.getEventObj();
 				int type = obj.getEventType();
 				if(!enableRepeatEvents && type == EVENT_KEY_REPEAT) break;
