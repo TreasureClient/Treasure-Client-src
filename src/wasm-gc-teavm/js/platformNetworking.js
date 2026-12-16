@@ -361,7 +361,8 @@ const platfNetworkingName = "platformNetworking";
 			"getAllBinaryFrames": getAllBinaryFramesImpl,
 			"clearBinaryFrames": clearBinaryFramesImpl,
 			"setEnableStringFrames": setEnableStringFramesImpl,
-			"setEnableBinaryFrames": setEnableBinaryFramesImpl
+			"setEnableBinaryFrames": setEnableBinaryFramesImpl,
+			"getBufferedAmount": function() { return (this["_socket"].bufferedAmount | 0); } // Treasure Client (.lag)
 		};
 		
 		sock.addEventListener("open", function(evt) {

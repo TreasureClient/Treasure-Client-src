@@ -73,6 +73,8 @@ public class WASMGCWebSocketClient implements IWebSocketClient {
 
 		void setEnableBinaryFrames(boolean enable);
 
+		int getBufferedAmount(); // Treasure Client (.lag)
+
 	}
 
 	private final JSWebSocketClientHandle handle;
@@ -235,6 +237,15 @@ public class WASMGCWebSocketClient implements IWebSocketClient {
 			handle.sendBinaryFrame(WASMGCDirectArrayConverter.byteArrayToStackU8Array(bytes));
 		}finally {
 			MemoryStack.pop();
+		}
+	}
+
+	@Override
+	public int tcBufferedAmount() {
+		try {
+			return handle.getBufferedAmount();
+		} catch (Throwable t) {
+			return -1;
 		}
 	}
 
