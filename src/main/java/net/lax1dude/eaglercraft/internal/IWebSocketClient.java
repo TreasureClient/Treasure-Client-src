@@ -63,4 +63,9 @@ public interface IWebSocketClient {
 
 	void setEnableBinaryFrames(boolean enable);
 
+	/** Treasure Client (.lag): bytes sent but still waiting in the browser to go out, or -1 if unknown. */
+	default int tcBufferedAmount() {
+		return -1;
+	}
+
 }

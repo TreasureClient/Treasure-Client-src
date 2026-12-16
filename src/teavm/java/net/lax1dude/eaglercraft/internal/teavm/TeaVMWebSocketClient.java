@@ -117,4 +117,16 @@ public class TeaVMWebSocketClient extends AbstractWebSocketClient {
 		}
 	}
 
+	@Override
+	public int tcBufferedAmount() {
+		try {
+			return tcBuffered(sock);
+		} catch (Throwable t) {
+			return -1;
+		}
+	}
+
+	@org.teavm.jso.JSBody(params = { "s" }, script = "return (s.bufferedAmount | 0);")
+	private static native int tcBuffered(WebSocket s);
+
 }

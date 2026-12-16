@@ -103,6 +103,11 @@ public class WebSocketNetworkManager extends NetworkManager {
 			}
 			sendPacket(new net.minecraft.network.play.client.CPacketKeepAlive(id));
 			++tcPingsAnswered;
+			long w = net.lax1dude.eaglercraft.EagRuntime.steadyTimeMillis() - f.getTimestamp();
+			if (w >= 0L && w < 600000L) {
+				++tcPingN;
+				if (w > tcPingMaxMs) tcPingMaxMs = w;
+			}
 			return true;
 		} catch (Throwable t) {
 			tcKeepAliveId = -1; // can't tell which packet is a keep-alive: leave them to the normal path
@@ -287,6 +292,49 @@ public class WebSocketNetworkManager extends NetworkManager {
 	}
 
 	/** True while packets are waiting for a later frame. */
+	/**
+	 * Treasure Client: the oldest a server message may get before the game handles it, whatever
+	 * the packet time per frame says. The server's ping checks (anti-cheat transactions, which
+	 * ArchMC's "Ping: You" shows) are answered in order with everything else, so every message
+	 * that waits adds to your ping and makes you look laggy to other players. Packet time per
+	 * frame was cut when the device got hot (Frame Pacing, Lighter When Hot), and nothing kept
+	 * the waiting messages from getting old. Now a frame keeps handling packets while the oldest
+	 * one waiting is older than this, up to TC_CATCH_UP_NS more.
+	 */
+	private static final long TC_MAX_AGE_MS = 100L;
+
+	/** True when the oldest message waiting arrived more than TC_MAX_AGE_MS ago. */
+	private boolean tcHeadIsOld(long nowMs) {
+		IWebSocketFrame h = tcBacklog.peek();
+		return h != null && nowMs - h.getTimestamp() > TC_MAX_AGE_MS;
+	}
+
+	// Treasure Client (.lag "Network"): from a message arriving in the browser until the game handled it
+	public static long tcNetN, tcNetSumMs, tcNetMaxMs;
+	/** the same for the server's ping checks (transactions) and keep-alives */
+	public static long tcTxN, tcTxSumMs, tcTxMaxMs, tcPingN, tcPingMaxMs;
+	/** what the game sent, and the most bytes seen waiting in the browser to go out */
+	public static long tcSentBytes, tcSentPkts;
+	public static int tcUpMaxBytes = -1;
+	/** when these counts started (joining a server or the last .lag) */
+	public static long tcNetSince = -1L;
+	private long tcUpCheckAt;
+
+	private static void tcNoteWait(IWebSocketFrame f, Object pkt) {
+		long w = net.lax1dude.eaglercraft.EagRuntime.steadyTimeMillis() - f.getTimestamp();
+		if (w < 0L || w > 600000L) {
+			return;
+		}
+		++tcNetN;
+		tcNetSumMs += w;
+		if (w > tcNetMaxMs) tcNetMaxMs = w;
+		if (pkt instanceof net.minecraft.network.play.server.SPacketConfirmTransaction) {
+			++tcTxN;
+			tcTxSumMs += w;
+			if (w > tcTxMaxMs) tcTxMaxMs = w;
+		}
+	}
+
 	/** Treasure Client (.lag): packets waiting right now. */
 	public int tcBacklogSize() {
 		return tcBacklog.size();
@@ -300,6 +348,10 @@ public class WebSocketNetworkManager extends NetworkManager {
 		super(webSocketClient.getCurrentURI());
 		this.webSocketClient = webSocketClient;
 		this.temporaryBuffer.tcToRealServer = true; // Treasure Client: modern creative items (PacketBuffer)
+		tcNetN = tcNetSumMs = tcNetMaxMs = tcTxN = tcTxSumMs = tcTxMaxMs = tcPingN = tcPingMaxMs = 0L;
+		tcSentBytes = tcSentPkts = 0L;
+		tcUpMaxBytes = -1;
+		tcNetSince = net.lax1dude.eaglercraft.EagRuntime.steadyTimeMillis(); // Treasure Client (.lag "Network")
 	}
 
 	public void connect() {
@@ -336,9 +388,16 @@ public class WebSocketNetworkManager extends NetworkManager {
 		boolean spread = !tcDrainAll && tcSpreadBursts && isChannelOpen()
 				&& nethandler instanceof net.minecraft.client.network.NetHandlerPlayClient;
 		long start = net.lax1dude.eaglercraft.EagRuntime.nanoTime();
+		long tcStartMs = net.lax1dude.eaglercraft.EagRuntime.steadyTimeMillis();
+		if (tcStartMs - tcUpCheckAt >= 250L) {
+			tcUpCheckAt = tcStartMs;
+			int up = webSocketClient.tcBufferedAmount();
+			if (up > tcUpMaxBytes) tcUpMaxBytes = up;
+		}
 		long deadline = start + tcBudgetNs(tcBacklog.size()) - tcFrameUsedNs;
-		if (spread && (tcFrameFull || tcFrameHandled >= TC_MIN_PER_FRAME) && start >= deadline) {
-			return; // this frame's packet time is used up
+		if (spread && (tcFrameFull || tcFrameHandled >= TC_MIN_PER_FRAME) && start >= deadline
+				&& !tcHeadIsOld(tcStartMs)) {
+			return; // this frame's packet time is used up (and nothing waiting is old yet)
 		}
 		// Treasure Client: a tick handles what's waiting, but shares this frame's packet time: a tick
 		// used to add up to 10 ms of chunks on top of the frame's own packet time (25+ ms frames
@@ -392,11 +451,14 @@ public class WebSocketNetworkManager extends NetworkManager {
 			}
 			net.minecraft.client.TCLagMonitor.addLogic(tcPart, tcT); // Treasure Client: lag monitor
 			net.minecraft.client.TCLagMonitor.addPacketType(tcPkt, net.lax1dude.eaglercraft.EagRuntime.nanoTime() - tcT);
+			tcNoteWait(next, tcPkt); // Treasure Client (.lag "Network")
 			// at least a few packets per frame, then stop once this frame's time is used up
 			++handled;
 			long tcNowNs = net.lax1dude.eaglercraft.EagRuntime.nanoTime();
 			boolean tcPair = tcPairContinues(); // the real blocks for what was just placed come next
-			if(!tcPair && spread && tcNowNs > deadline) {
+			boolean tcOld = tcNowNs - start < TC_CATCH_UP_NS
+					&& tcHeadIsOld(net.lax1dude.eaglercraft.EagRuntime.steadyTimeMillis());
+			if(!tcPair && !tcOld && spread && tcNowNs > deadline) {
 				if (tcFrameHandled + handled >= TC_MIN_PER_FRAME) {
 					break;
 				}
@@ -415,7 +477,7 @@ public class WebSocketNetworkManager extends NetworkManager {
 			if (mustDrain && --drainLeft <= 0) {
 				mustDrain = false;
 			}
-			if(!tcPair && !spread && tcDrainAll && tcSpreadBursts && !mustDrain && tcNowNs - start > tickBudget
+			if(!tcPair && !tcOld && !spread && tcDrainAll && tcSpreadBursts && !mustDrain && tcNowNs - start > tickBudget
 					&& nethandler instanceof net.minecraft.client.network.NetHandlerPlayClient) {
 				drainLeft = tcPacketsThroughTeleport();
 				if (drainLeft <= 0) {
@@ -456,6 +518,8 @@ public class WebSocketNetworkManager extends NetworkManager {
 		temporaryBuffer.getBytes(0, bytes);
 		
 		webSocketClient.send(bytes);
+		tcSentBytes += len; // Treasure Client (.lag "Network")
+		++tcSentPkts;
 		if (packetState == net.minecraft.network.EnumConnectionState.PLAY) {
 			net.minecraft.client.TCKickLog.sent(pkt); // Treasure Client: kick log
 		}

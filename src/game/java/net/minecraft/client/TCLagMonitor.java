@@ -1129,6 +1129,7 @@ public class TCLagMonitor {
 		say(mc, "§7Loads: " + once);
 		printSlowShort(mc);
 		printGrowth(mc, false);
+		printNetwork(mc);
 		String v = verdict(last);
 		int vi = v.indexOf("Most spike time");
 		say(mc, "§6[Lag] §7" + (vi >= 0 ? v.substring(vi) : v) + " §8(.lag full for more)");
@@ -1532,7 +1533,66 @@ public class TCLagMonitor {
 		printMoving(mc);
 		printSlowSeconds(mc);
 		printGrowth(mc, true);
+		printNetwork(mc);
 		say(mc, "§6[Lag] §7" + verdict(last));
+	}
+
+	/**
+	 * Treasure Client: where a high ping comes from. Every server message carries the moment it
+	 * reached the browser, so the game knows exactly how long each one waited before it was
+	 * handled. If that is short, the ping on the scoreboard is the connection (Wi-Fi, the server
+	 * or the route to it), not the game. Resets after each .lag.
+	 */
+	private static void printNetwork(Minecraft mc) {
+		long now = EagRuntime.steadyTimeMillis();
+		long n = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetN;
+		long since = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetSince;
+		long secs = since < 0L ? 0L : Math.max(1L, (now - since) / 1000L);
+		if (n > 0L) {
+			long avg = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetSumMs / n;
+			long max = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetMaxMs;
+			long txN = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcTxN;
+			long txMax = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcTxMaxMs;
+			long txAvg = txN > 0L ? net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcTxSumMs / txN : 0L;
+			long kaMax = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcPingMaxMs;
+			int up = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcUpMaxBytes;
+			long sent = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcSentPkts;
+			long sentB = net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcSentBytes;
+			StringBuilder sb = new StringBuilder("§7Network: server messages waited in the game §f").append(avg)
+					.append("ms§7 on average, worst §f").append(max).append("ms");
+			if (txN > 0L) sb.append("§7; ping checks answered after §f").append(txAvg).append("ms§7, worst §f")
+					.append(txMax).append("ms");
+			if (net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcPingN > 0L)
+				sb.append("§7; keep-alives worst §f").append(kaMax).append("ms");
+			if (up >= 0) sb.append("§7; upload waiting in the browser: up to §f").append((up + 1023) / 1024).append(" KB");
+			if (secs > 0L) sb.append("§7; sent §f").append(sent / secs).append("§7 packets/s (§f")
+					.append(sentB / secs / 1024L).append(" KB/s§7)");
+			say(mc, sb.toString());
+			boolean gameSlow = txMax > 250L || (txN == 0L && max > 400L);
+			boolean upSlow = up > 64 * 1024;
+			if (gameSlow) {
+				say(mc, "§c-> The game was slow to answer the server (" + Math.max(txMax, max)
+						+ "ms): that part of your ping is Treasure Client.");
+			} else if (upSlow) {
+				say(mc, "§c-> Your upload was backed up (" + ((up + 1023) / 1024)
+						+ " KB waiting): the connection can't send fast enough.");
+			} else {
+				say(mc, "§a-> The game answers the server within " + Math.max(txMax, max)
+						+ "ms, so a higher ping on the scoreboard comes from the connection (Wi-Fi, the server or the route to it).");
+			}
+		}
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetN = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetSumMs = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetMaxMs = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcTxN = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcTxSumMs = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcTxMaxMs = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcPingN = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcPingMaxMs = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcUpMaxBytes = -1;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcSentPkts = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcSentBytes = 0L;
+		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcNetSince = now;
 	}
 
 	private static String ms1(long us) {
