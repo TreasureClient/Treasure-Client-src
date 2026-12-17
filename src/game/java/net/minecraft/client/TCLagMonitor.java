@@ -243,9 +243,54 @@ public class TCLagMonitor {
 	// slowest single block entity drawn (chest, sign, banner, head...)
 	private static long beDrawSlowNs;
 	private static String beDrawSlowName;
+	// the same for this frame only (the freeze notice)
+	private static long beFrameNs;
+	private static String beFrameName;
+	private static long freezeSaidAt = -60000L;
+	private static final long[] secPart = new long[PARTS], secLPart = new long[LPARTS];
+	private static long secBuild;
+	private static int secFrames;
+
+	/**
+	 * This second's biggest parts per frame (for the low FPS chat line), e.g. "terrain 40ms, chunk
+	 * building 22ms, entities 9ms; logic: chunk packets 30ms". Starts a new second.
+	 */
+	public static String takeSecondParts() {
+		StringBuilder sb = new StringBuilder();
+		int n = Math.max(1, secFrames);
+		long[] d = secPart.clone();
+		for (int t = 0; t < 3; t++) {
+			int b = 0;
+			for (int k = 1; k < PARTS; k++) if (d[k] > d[b]) b = k;
+			if (d[b] / n < 1000000L) break;
+			if (sb.length() > 0) sb.append(", ");
+			sb.append(PART_NAMES[b]).append(' ').append(d[b] / n / 1000000L).append("ms");
+			d[b] = -1L;
+		}
+		if (secBuild / n >= 1000000L) sb.append(sb.length() > 0 ? ", " : "").append("chunk building ").append(secBuild / n / 1000000L).append("ms");
+		long[] l = secLPart.clone();
+		String lg = "";
+		for (int t = 0; t < 2; t++) {
+			int b = 0;
+			for (int k = 1; k < LPARTS; k++) if (l[k] > l[b]) b = k;
+			if (l[b] / n < 1000000L) break;
+			lg += (lg.isEmpty() ? "" : ", ") + LPART_NAMES[b] + " " + (l[b] / n / 1000000L) + "ms";
+			l[b] = -1L;
+		}
+		if (!lg.isEmpty()) sb.append(sb.length() > 0 ? "; " : "").append("logic: ").append(lg);
+		java.util.Arrays.fill(secPart, 0L);
+		java.util.Arrays.fill(secLPart, 0L);
+		secBuild = 0L;
+		secFrames = 0;
+		return sb.toString();
+	}
 
 	/** One block entity drawn (TileEntityRendererDispatcher). */
 	public static void blockEntityDrawn(Object te, long ns) {
+		if (te != null && ns > beFrameNs) {
+			beFrameNs = ns;
+			beFrameName = te.getClass().getSimpleName();
+		}
 		if (te != null && ns > beDrawSlowNs) {
 			beDrawSlowNs = ns;
 			beDrawSlowName = te.getClass().getSimpleName();
@@ -601,6 +646,11 @@ public class TCLagMonitor {
 		long ltimed = 0L;
 		for (int k = 0; k < LPARTS; k++) if (k != L_OTHER) ltimed += lcur[k];
 		lcur[L_OTHER] = Math.max(0L, logicNs - ltimed);
+		// this second's parts, for the low FPS chat line (TCLowFps)
+		for (int k = 0; k < PARTS; k++) secPart[k] += cur[k];
+		for (int k = 0; k < LPARTS; k++) secLPart[k] += lcur[k];
+		secBuild += tBuild;
+		++secFrames;
 		if (now - lastHeapRead > 5000L) {
 			lastHeapRead = now;
 			long[] h = TCPerfStats.pageMemory();
@@ -698,6 +748,25 @@ public class TCLagMonitor {
 			for (int k = 0; k < LPARTS; k++) if (k != lbig && lcur[k] > lcur[l2]) l2 = k;
 			r[24] = l2;
 			r[25] = (int) (lcur[l2] / 1000000L);
+			if (total >= 400L && slowReason == 0 && now - freezeSaidAt > 60000L) {
+				// Treasure Client: a freeze says in chat where its time went, so it explains itself
+				freezeSaidAt = now;
+				String where;
+				if (gcFrame && browser >= logic && browser >= draw) {
+					where = "browser memory cleanup";
+				} else if (browser >= logic && browser >= draw) {
+					where = "the browser/GPU (outside the game's code)";
+				} else if (logic >= draw) {
+					where = "game logic: " + LPART_NAMES[lbig] + " " + r[12] + "ms, " + LPART_NAMES[l2] + " " + r[25] + "ms";
+				} else {
+					where = "drawing: " + PART_NAMES[big] + " " + r[10] + "ms"
+							+ (big == BLOCK_ENTS && beFrameName != null ? " (slowest one: " + beFrameName + " " + ms1(beFrameNs / 1000L) + "ms)" : "")
+							+ (tBuild > 0L ? ", chunk building " + r[13] + "ms" : "");
+				}
+				say(tcMc, "\u00a7e[Treasure Client] \u00a7fFreeze of " + total + "ms: \u00a77logic " + logic + ", drawing " + draw
+						+ ", browser " + browser + "ms. Most of it: " + where + ". Server messages this frame " + pkts
+						+ ", device speed " + TCHeat.speed() + "%" + (gcFrame ? ", memory cleanup ran" : "") + ".");
+			}
 			if (r[2] > worstRow[2] || worstMinute < 0 || minute - worstMinute > 4) {
 				System.arraycopy(r, 0, worstRow, 0, RW);
 				worstMinute = minute;
@@ -973,6 +1042,8 @@ public class TCLagMonitor {
 	}
 
 	private static void clearParts() {
+		beFrameNs = 0L;
+		beFrameName = null;
 		for (int k = 0; k < PARTS; k++) cur[k] = 0L;
 		for (int k = 0; k < LPARTS; k++) lcur[k] = 0L;
 		for (int k = 0, n = pktTouched.size(); k < n; k++) pktTouched.get(k)[3] = 0L;
