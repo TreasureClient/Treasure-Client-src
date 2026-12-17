@@ -981,6 +981,7 @@ public class Minecraft implements IThreadListener {
 			try { net.lax1dude.eaglercraft.EagUtils.sleep(60L); } catch (Throwable t) {}
 			this.updateDisplay();
 			TCLowFps.limiter = TCLowFps.PAUSED;
+			TCLowFps.countLimiter();
 			return;
 		}
 
@@ -1028,6 +1029,7 @@ public class Minecraft implements IThreadListener {
 		TCMesherProbe.frame(this); // Treasure Client: .mesher test (idle unless typed)
 		this.checkGLError("Post render");
 		++this.fpsCounter;
+		TCLowFps.countLimiter();
 
 		boolean flag = this.isSingleplayer() && this.currentScreen != null && this.currentScreen.doesGuiPauseGame();
 		if (this.isGamePaused != flag) {
