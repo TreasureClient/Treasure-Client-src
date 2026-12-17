@@ -17,6 +17,7 @@ public final class TCLowFps {
 	public static int limiter;
 
 	private static int lowSeconds;
+	private static String parts = "";
 	private static long lastSaid = -60000L;
 	// this second's frames
 	private static long secFrames, secTotal, secLogicNs, secDrawNs, secMax;
@@ -39,6 +40,7 @@ public final class TCLowFps {
 
 	/** Once a second, with that second's frame count. */
 	public static void second(Minecraft mc, int fps) {
+		parts = TCLagMonitor.takeSecondParts();
 		try {
 			second0(mc, fps);
 		} catch (Throwable t) {
@@ -86,7 +88,8 @@ public final class TCLowFps {
 			String big = browser >= logic && browser >= draw ? "the browser/GPU (graphics chip, memory cleanup or heat)"
 					: (logic >= draw ? "game logic (server messages, mobs, the world)" : "drawing the world");
 			why = "each frame takes " + avg + "ms (game logic " + logic + ", drawing " + draw + ", browser/GPU " + browser
-					+ ", worst " + secMax + "ms). Most of it is " + big + ". Device speed " + TCHeat.speed() + "%"
+					+ ", worst " + secMax + "ms). Most of it is " + big + (parts.isEmpty() ? "" : " [" + parts + "]")
+					+ ". Device speed " + TCHeat.speed() + "%"
 					+ (packetsWaiting() >= 0 ? ", server messages waiting " + packetsWaiting() : "") + ".";
 		}
 		mc.ingameGUI.getChatGUI().printChatMessage(new TextComponentString(
