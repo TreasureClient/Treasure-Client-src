@@ -611,9 +611,22 @@ async function initPlatformInput(inputImports) {
 	// Treasure Client: waiting for the screen refresh used to start a 20 ms backup timer and cancel
 	// it again on every frame (both cost time in the browser, ~2% of the game's CPU time). Now one
 	// repeating check every 50 ms is the backup in case the browser stops sending refreshes.
+	// Treasure Client (fix, 2026-12-16): only one screen-refresh callback is ever waiting. Each wait
+	// used to ask for its own callback, and a callback wakes whichever frame is waiting when it runs.
+	// When the backup check woke a frame first, its callback stayed queued; on a slow device dozens
+	// piled up and ran back to back at the next refresh, each one running a whole game frame before
+	// the browser could show anything: the game made 30-40 frames a second but only 1-3 reached the
+	// screen, the terrain looked broken, and it lasted until a menu or rejoining broke the chain.
+	// The game's own frame timing looked normal the whole time, so .lag couldn't see it.
 	var tcVsyncResolve = null;
 	var tcVsyncAskedAt = 0;
 	var tcVsyncBackup = -1;
+	var tcRafPending = false;
+	var tcRafAskedAt = 0;
+	function tcRafFired() {
+		tcRafPending = false;
+		tcVsyncDone();
+	}
 	function tcVsyncDone() {
 		const r = tcVsyncResolve;
 		if(r !== null) {
@@ -632,8 +645,15 @@ async function initPlatformInput(inputImports) {
 				throw new Error("Main thread is already waiting for VSync!");
 			}
 			tcVsyncResolve = resolve;
-			tcVsyncAskedAt = performance.now();
-			window.requestAnimationFrame(tcVsyncDone);
+			const tcNowMs = performance.now();
+			tcVsyncAskedAt = tcNowMs;
+			// (a callback still waiting from an earlier frame will wake this one: no second one;
+			// after a second without it, e.g. the tab was hidden, ask again)
+			if(!tcRafPending || tcNowMs - tcRafAskedAt > 1000.0) {
+				tcRafPending = true;
+				tcRafAskedAt = tcNowMs;
+				window.requestAnimationFrame(tcRafFired);
+			}
 			if(tcVsyncBackup === -1) {
 				tcVsyncBackup = window.setInterval(tcVsyncBackupCheck, 50);
 			}
