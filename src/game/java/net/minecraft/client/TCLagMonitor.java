@@ -553,6 +553,7 @@ public class TCLagMonitor {
 		}
 		long total = now - lastEnd;
 		lastEnd = now;
+		TCLowFps.frame(total, logicNs, drawNs); // Treasure Client: low FPS notice
 		if (builderAtNs >= 0L) {
 			long rest = logicNs + drawNs - builderAtNs - tBuild; // drawing after the builder, not the building itself
 			if (rest >= 0L && rest < 200000000L) {
@@ -585,7 +586,7 @@ public class TCLagMonitor {
 		}
 		// FPS Reducer (idle) and Dynamic FPS (window not focused) slow frames on purpose: same test as
 		// Minecraft.updateDisplay, so .lag can say so instead of it looking like lag
-		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && !net.lax1dude.eaglercraft.Display.isActive()) {
+		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && Minecraft.tcAway()) {
 			slowReason = SLOW_BACKGROUND;
 		} else if (net.minecraft.client.gui.TreasureMods.fpsReducerIdle()) {
 			slowReason = SLOW_IDLE;

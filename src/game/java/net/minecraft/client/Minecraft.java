@@ -973,13 +973,14 @@ public class Minecraft implements IThreadListener {
 		// Ticks still run so nothing desyncs; only rendering is skipped.
 		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcFrameStart(); // Treasure Client: packet time per frame
 		this.tcAnswerPings();
-		if (net.minecraft.client.gui.TreasureMods.pauseWhenUnfocused() && !Display.isActive()) {
+		if (net.minecraft.client.gui.TreasureMods.pauseWhenUnfocused() && tcAway()) {
 			this.timer.updateTimer();
 			for (int j = 0; j < this.timer.elapsedTicks; ++j) {
 				this.runTick();
 			}
 			try { net.lax1dude.eaglercraft.EagUtils.sleep(60L); } catch (Throwable t) {}
 			this.updateDisplay();
+			TCLowFps.limiter = TCLowFps.PAUSED;
 			return;
 		}
 
@@ -1060,6 +1061,7 @@ public class Minecraft implements IThreadListener {
 
 		while (getSystemTime() >= this.debugUpdateTime + 1000L) {
 			debugFPS = this.fpsCounter;
+			TCLowFps.second(this, debugFPS); // Treasure Client: says in chat why, when FPS stays low
 			this.debug = HString.format("%d fps (%d chunk update%s) T: %s%s%s%s%s",
 					new Object[] { Integer.valueOf(debugFPS), Integer.valueOf(RenderChunk.renderChunksUpdated),
 							RenderChunk.renderChunksUpdated == 1 ? "" : "s",
@@ -1083,19 +1085,23 @@ public class Minecraft implements IThreadListener {
 		}
 		net.lax1dude.eaglercraft.Mouse.tcPollMove(); // FPS Reducer: pointer movement counts as input
 		this.tcNoteHeldControls();
-		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && !Display.isActive()) {
+		TCLowFps.limiter = TCLowFps.NONE;
+		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && tcAway()) {
 			// Treasure Client: Dynamic FPS, a low frame rate while another window is focused
+			TCLowFps.limiter = TCLowFps.BACKGROUND;
 			Display.setVSync(false);
 			tcHoldDown(net.minecraft.client.gui.TreasureMods.backgroundFps());
 			Display.update(net.minecraft.client.gui.TreasureMods.backgroundFps());
 		} else if (net.minecraft.client.gui.TreasureMods.fpsReducerIdle()) {
 			// Treasure Client: FPS Reducer, a low frame rate while nobody touches the keyboard or mouse
+			TCLowFps.limiter = TCLowFps.IDLE;
 			Display.setVSync(false);
 			tcHoldDown(net.minecraft.client.gui.TreasureMods.idleFps());
 			Display.update(net.minecraft.client.gui.TreasureMods.idleFps());
 		} else if (tcHoldDown(0)) {
 			// (never true: tcHoldDown(0) only marks this frame as running at full speed again)
 		} else if (!this.gameSettings.enableVsync && this.isFramerateLimitBelowMax()) {
+			TCLowFps.limiter = TCLowFps.FRAME_LIMIT;
 			Display.update(TCCalmFps.cap(this, this.getLimitFramerate()));
 		} else {
 			// Treasure Client: Steady FPS hands its rate to the VSync wait (0 = every refresh),
@@ -1134,6 +1140,17 @@ public class Minecraft implements IThreadListener {
 	 * get up to half of each (long) frame, at most 100 ms; 0 = full speed again. Always returns
 	 * false (it is called inside the frame limit choice in updateDisplay).
 	 */
+	/**
+	 * Treasure Client: the window really isn't in use. Dynamic FPS and Pause When Unfocused used
+	 * only "the window doesn't have focus", which could stay wrong after the browser missed a
+	 * focus event, holding the game at a few frames per second while you played. Now any key,
+	 * click or mouse move in the last 3 seconds also counts as in use.
+	 */
+	public static boolean tcAway() {
+		return !Display.isActive()
+				&& EagRuntime.steadyTimeMillis() - net.lax1dude.eaglercraft.Mouse.tcLastInputMs > 3000L;
+	}
+
 	private boolean tcHoldDown(int fps) {
 		net.lax1dude.eaglercraft.socket.WebSocketNetworkManager.tcHeldDownBudgetNs = fps <= 0 ? 0L
 				: Math.min(100000000L, 500000000L / fps);

@@ -479,6 +479,17 @@ async function initPlatformInput(inputImports) {
 		pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_FOCUS, null);
 	});
 
+	// Treasure Client: the window's focus is checked twice a second as well. When the browser
+	// missed the "focus" event (after a screenshot tool, another window or a system pop-up), the
+	// game kept thinking it was in the background, and Dynamic FPS or Pause When Unfocused held
+	// it at a few frames per second until something else told it otherwise.
+	window.setInterval(function() {
+		try {
+			if(document.hasFocus()) pushEvent(EVENT_TYPE_INPUT, EVENT_INPUT_FOCUS, null);
+		}catch(e) {
+		}
+	}, 500);
+
 	/**
 	 * @param {number} evtType
 	 * @param {KeyboardEvent} evt
