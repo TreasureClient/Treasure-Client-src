@@ -374,10 +374,6 @@ public class EntityPlayerSP extends AbstractClientPlayer {
 						"[KB] knockback debug " + (net.minecraft.client.network.NetHandlerPlayClient.tcKbDebug ? "ON" : "OFF")));
 				return;
 			}
-			if (tcCmd.equalsIgnoreCase(".why")) {
-				net.minecraft.client.TCLowFps.printWhy(this.mc);
-				return;
-			}
 			if (tcCmd.equalsIgnoreCase(".lag")) {
 				net.minecraft.client.TCLagMonitor.print(this.mc);
 				return;

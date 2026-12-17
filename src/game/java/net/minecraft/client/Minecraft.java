@@ -980,8 +980,6 @@ public class Minecraft implements IThreadListener {
 			}
 			try { net.lax1dude.eaglercraft.EagUtils.sleep(60L); } catch (Throwable t) {}
 			this.updateDisplay();
-			TCLowFps.limiter = TCLowFps.PAUSED;
-			TCLowFps.countLimiter();
 			return;
 		}
 
@@ -1029,7 +1027,6 @@ public class Minecraft implements IThreadListener {
 		TCMesherProbe.frame(this); // Treasure Client: .mesher test (idle unless typed)
 		this.checkGLError("Post render");
 		++this.fpsCounter;
-		TCLowFps.countLimiter();
 
 		boolean flag = this.isSingleplayer() && this.currentScreen != null && this.currentScreen.doesGuiPauseGame();
 		if (this.isGamePaused != flag) {
@@ -1063,7 +1060,6 @@ public class Minecraft implements IThreadListener {
 
 		while (getSystemTime() >= this.debugUpdateTime + 1000L) {
 			debugFPS = this.fpsCounter;
-			TCLowFps.second(this, debugFPS); // Treasure Client: says in chat why, when FPS stays low
 			this.debug = HString.format("%d fps (%d chunk update%s) T: %s%s%s%s%s",
 					new Object[] { Integer.valueOf(debugFPS), Integer.valueOf(RenderChunk.renderChunksUpdated),
 							RenderChunk.renderChunksUpdated == 1 ? "" : "s",
@@ -1087,23 +1083,19 @@ public class Minecraft implements IThreadListener {
 		}
 		net.lax1dude.eaglercraft.Mouse.tcPollMove(); // FPS Reducer: pointer movement counts as input
 		this.tcNoteHeldControls();
-		TCLowFps.limiter = TCLowFps.NONE;
 		if (net.minecraft.client.gui.TreasureMods.dynamicFps() && tcAway()) {
 			// Treasure Client: Dynamic FPS, a low frame rate while another window is focused
-			TCLowFps.limiter = TCLowFps.BACKGROUND;
 			Display.setVSync(false);
 			tcHoldDown(net.minecraft.client.gui.TreasureMods.backgroundFps());
 			Display.update(net.minecraft.client.gui.TreasureMods.backgroundFps());
 		} else if (net.minecraft.client.gui.TreasureMods.fpsReducerIdle()) {
 			// Treasure Client: FPS Reducer, a low frame rate while nobody touches the keyboard or mouse
-			TCLowFps.limiter = TCLowFps.IDLE;
 			Display.setVSync(false);
 			tcHoldDown(net.minecraft.client.gui.TreasureMods.idleFps());
 			Display.update(net.minecraft.client.gui.TreasureMods.idleFps());
 		} else if (tcHoldDown(0)) {
 			// (never true: tcHoldDown(0) only marks this frame as running at full speed again)
 		} else if (!this.gameSettings.enableVsync && this.isFramerateLimitBelowMax()) {
-			TCLowFps.limiter = TCLowFps.FRAME_LIMIT;
 			Display.update(TCCalmFps.cap(this, this.getLimitFramerate()));
 		} else {
 			// Treasure Client: Steady FPS hands its rate to the VSync wait (0 = every refresh),
