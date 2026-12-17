@@ -196,6 +196,10 @@ public class PlatformInput {
 	}
 	private static boolean enableRepeatEvents = true;
 	private static boolean isWindowFocused = true;
+	private static long tcFocusCheckAt;
+
+	@JSBody(params = {}, script = "return document.hasFocus();")
+	private static native boolean tcDocHasFocus();
 	private static boolean isMouseOverWindow = true;
 	static boolean unpressCTRL = false;
 
@@ -886,6 +890,18 @@ public class PlatformInput {
 
 	public static void update(int fpsLimit) {
 		tcCountFrame();
+		// Treasure Client: re-check the window's focus twice a second (a missed "focus" event left
+		// Dynamic FPS / Pause When Unfocused holding the game at a few frames per second)
+		if(!isWindowFocused) {
+			long tcNow = PlatformRuntime.steadyTimeMillis();
+			if(tcNow - tcFocusCheckAt >= 500L) {
+				tcFocusCheckAt = tcNow;
+				try {
+					if(tcDocHasFocus()) isWindowFocused = true;
+				}catch(Throwable t) {
+				}
+			}
+		}
 		double r = getDevicePixelRatio(win);
 		if(r < 0.01) r = 1.0;
 		double resScale = getTreasureResScale();
