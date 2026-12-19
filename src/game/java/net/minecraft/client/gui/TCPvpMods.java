@@ -42,6 +42,8 @@ public final class TCPvpMods {
 
 	public static boolean boOn;
 	public static int boColor = 0x000000;
+	/** Block Outline colour is the Rainbow choice (Visuals colour picker). */
+	public static boolean boRainbow = false;
 	public static float boAlpha = 0.4f;
 	public static float boWidth = 2.0f;
 	public static boolean boFill = false;
@@ -50,7 +52,7 @@ public final class TCPvpMods {
 		reachOn = false; comboOn = false; itemsOn = false;
 		icArrow = true; icPearl = true; icGapple = true; icTotem = true; icPotion = true; icBlocks = false;
 		sbOn = false; sbNoNums = true; sbScale = 1.0f; sbBg = 0;
-		boOn = false; boColor = 0x000000; boAlpha = 0.4f; boWidth = 2.0f; boFill = false;
+		boOn = false; boColor = 0x000000; boRainbow = false; boAlpha = 0.4f; boWidth = 2.0f; boFill = false;
 	}
 
 	/** One tcmods setting; returns false if it isn't one of ours. */
@@ -72,7 +74,8 @@ public final class TCPvpMods {
 		case "sbBg": sbBg = v.equals("none") ? 2 : v.equals("light") ? 1 : 0; TCHudCache.invalidate(); return true;
 		case "boOn": boOn = on; return true;
 		case "boColor":
-			try { boColor = Integer.parseInt(v, 16) & 0xFFFFFF; } catch (Throwable t) {}
+			boRainbow = v.equals("rainbow");
+			if (!boRainbow) try { boColor = Integer.parseInt(v, 16) & 0xFFFFFF; } catch (Throwable t) {}
 			return true;
 		case "boAlpha": boAlpha = num(v, 40, 10, 100) / 100.0f; return true;
 		case "boWidth": boWidth = num(v, 2, 1, 6); return true;
@@ -231,7 +234,8 @@ public final class TCPvpMods {
 	 * thickness works (browsers draw GL lines 1 pixel wide whatever width is asked for).
 	 */
 	public static void drawOutline(Minecraft mc, AxisAlignedBB bb) {
-		float r = (boColor >> 16 & 255) / 255.0f, g = (boColor >> 8 & 255) / 255.0f, b = (boColor & 255) / 255.0f;
+		int col = boRainbow ? TCVisuals.rainbow(4000L) : boColor;
+		float r = (col >> 16 & 255) / 255.0f, g = (col >> 8 & 255) / 255.0f, b = (col & 255) / 255.0f;
 		Tessellator tess = Tessellator.getInstance();
 		WorldRenderer wr = tess.getBuffer();
 		boolean cull = GlStateManager.isCullEnabled();
