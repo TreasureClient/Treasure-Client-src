@@ -13,6 +13,7 @@ import net.treasureclient.core.Config;
 import net.treasureclient.core.ModDef;
 import net.treasureclient.core.Mods;
 import net.treasureclient.core.Theme;
+import net.treasureclient.core.Visuals;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import java.util.ArrayList;
@@ -36,6 +37,8 @@ public class ModMenuScreen extends TCScreen {
     private final Screen parent;
     private String view = "modules";
     private String tab = "all";
+    /** The Visuals view's tab (it remembers its own, like the browser). */
+    private String visTab = "vis-all";
     private String search = "";
     private boolean searchFocus;
     private ModDef sub;
@@ -46,8 +49,8 @@ public class ModMenuScreen extends TCScreen {
     private final long openedAt = System.nanoTime();
     private long listAnimAt = System.nanoTime();
     private long subAt;
-    private final Anim[] viewBar = {new Anim(0, 300), new Anim(0, 300)};
-    private final Anim[] viewShift = {new Anim(0, 300), new Anim(0, 300)};
+    private final Anim[] viewBar = {new Anim(0, 300), new Anim(0, 300), new Anim(0, 300)};
+    private final Anim[] viewShift = {new Anim(0, 300), new Anim(0, 300), new Anim(0, 300)};
     private final Anim inkX = new Anim(-1, 350), inkW = new Anim(0, 350);
     private final Map<String, Anim> knobs = new HashMap<>();
     private final Map<String, Anim> edges = new HashMap<>();
@@ -112,7 +115,7 @@ public class ModMenuScreen extends TCScreen {
                 if (d.name().toLowerCase(Locale.ROOT).contains(q) || d.desc().toLowerCase(Locale.ROOT).contains(q)) out.add(d);
             return out;
         }
-        return Mods.inTab(tab);
+        return Mods.inTab(view.equals("visuals") ? visTab : tab);
     }
 
     private Anim anim(Map<String, Anim> m, String key, float initial, float ms) {
@@ -185,10 +188,10 @@ public class ModMenuScreen extends TCScreen {
             Ui.mono("Mod Menu", x0 - 28 * (1 - p), y, ls, Theme.alpha(Theme.INK_DIM, p), .06f);
         }
         y += Ui.lineH(Ui.MONO, ls) + Ui.vh * 0.026f;
-        String[] names = {"Modules", "Themes"};
-        String[] ids = {"modules", "themes"};
+        String[] names = {"Modules", "Visuals", "Themes"};
+        String[] ids = {"modules", "visuals", "themes"};
         float ws = wordSize();
-        for (int i = 0; i < 2; i++) {
+        for (int i = 0; i < ids.length; i++) {
             boolean active = view.equals(ids[i]) && sub == null;
             float itemH = Ui.vh * 0.024f + ws * 0.98f;
             float ix = x0 + i * Ui.vw * 0.03f;
@@ -241,14 +244,17 @@ public class ModMenuScreen extends TCScreen {
         float searchW = Math.min(260, (x1 - x0) * 0.4f);
         float sx = x1 - searchW;
         float catEnd = sx - 28;
-        boolean showTabs = view.equals("modules") && search.trim().isEmpty();
+        boolean vis = view.equals("visuals");
+        List<String> tabIds = vis ? Mods.VIS_TABS : Mods.TABS, tabNames = vis ? Mods.VIS_TAB_NAMES : Mods.TAB_NAMES;
+        String curTab = vis ? visTab : tab;
+        boolean showTabs = (view.equals("modules") || vis) && search.trim().isEmpty();
         // tabs
         tabBoxes.clear();
         float tx = x0, ty = line - 12 - 6 - Ui.lineH(Ui.MONO, 12) - 6;
         float activeX = -1, activeW = 0;
-        for (int i = 0; i < Mods.TABS.size(); i++) {
-            String id = Mods.TABS.get(i);
-            String name = Mods.TAB_NAMES.get(i).toUpperCase(Locale.ROOT);
+        for (int i = 0; i < tabIds.size(); i++) {
+            String id = tabIds.get(i);
+            String name = tabNames.get(i).toUpperCase(Locale.ROOT);
             List<ModDef> in = Mods.inTab(id);
             int on = 0;
             for (ModDef d : in) if (Config.get().on(d.key())) on++;
@@ -256,7 +262,7 @@ public class ModMenuScreen extends TCScreen {
             float nw = Ui.width(Ui.MONO, name, 12, .07f);
             float cw = Ui.width(Ui.MONO, count, 10.5f, .07f);
             float w = nw + 7 + cw;
-            boolean active = id.equals(tab);
+            boolean active = id.equals(curTab);
             boolean hover = Ui.in(mx, my, tx, ty, w, line - ty);
             if (showTabs) {
                 Ui.text(Ui.MONO, name, tx, ty + 6, 12, Theme.alpha(active || hover ? Theme.INK : Theme.INK_DIM, p), .07f, 0);
@@ -281,7 +287,7 @@ public class ModMenuScreen extends TCScreen {
             Ui.rect(ix, line - 1, iw, 2, Theme.alpha(th.a1(), p));
         }
         // search
-        if (view.equals("modules")) {
+        if (view.equals("modules") || vis) {
             float sh = 6 + Ui.lineH(Ui.TEXT, 14) + 6;
             float sy = line - 12 - sh;
             Ui.rect(sx, line, searchW, 1, Theme.alpha(searchFocus ? th.a1() : Theme.INK_FAINT, p));
@@ -300,8 +306,10 @@ public class ModMenuScreen extends TCScreen {
     }
 
     private void setTab(String t) {
-        if (!t.equals(tab)) {
-            tab = t;
+        boolean vis = view.equals("visuals");
+        if (!t.equals(vis ? visTab : tab)) {
+            if (vis) visTab = t;
+            else tab = t;
             scroll = scrollTarget = 0;
             listAnimAt = System.nanoTime();
         }
@@ -573,6 +581,11 @@ public class ModMenuScreen extends TCScreen {
                 y = settingRow(th, sl.label(), x0, y, w, mx, my, p, (rx, ry, rh) -> slider(th, sl, rx, ry, rh, mx, my, p));
             } else if (s instanceof ModDef.Colors cs) {
                 y = settingRow(th, cs.label(), x0, y, w, mx, my, p, (rx, ry, rh) -> swatches(th, cs, rx, ry, rh, mx, my, p));
+                // a custom colour picked with +: two bars to choose it (colour, then darker or lighter)
+                if (cs.any() && Visuals.parse(Config.get().str(cs.key(), cs.def())) >= 0) {
+                    y = settingRow(th, "Custom colour", x0, y, w, mx, my, p, (rx, ry, rh) -> colorBar(th, cs.key(), true, rx, ry, rh, mx, my, p));
+                    y = settingRow(th, "Darker / lighter", x0, y, w, mx, my, p, (rx, ry, rh) -> colorBar(th, cs.key(), false, rx, ry, rh, mx, my, p));
+                }
             }
         }
     }
@@ -631,7 +644,7 @@ public class ModMenuScreen extends TCScreen {
     private float swatches(Theme th, ModDef.Colors c, float x, float y, float h, float mx, float my, float p) {
         String cur = Config.get().str(c.key(), c.def());
         float d = 20, gap = 8;
-        float total = c.values().size() * (d + gap) - gap;
+        float total = (c.values().size() + (c.any() ? 2 : 0)) * (d + gap) - gap;
         controlW.put(c.label(), total);
         float cy = y + h / 2;
         for (int i = 0; i < c.values().size(); i++) {
@@ -650,7 +663,83 @@ public class ModMenuScreen extends TCScreen {
                 playClick();
             }});
         }
+        if (c.any()) {
+            // Rainbow: a little colour wheel
+            float cx = x + c.values().size() * (d + gap) + d / 2;
+            boolean on = cur.equals("rainbow"), hover = Ui.in(mx, my, cx - d / 2, cy - d / 2, d, d);
+            if (on) Ui.circle(cx, cy, d / 2 + 3, Theme.alpha(th.a1(), p));
+            else if (hover) Ui.circle(cx, cy, d / 2 + 2, Theme.alpha(0x40FFFFFF, p));
+            Ui.circle(cx, cy, d / 2 + (on ? 1 : 0), Theme.alpha(0xFF0A0A0C, p));
+            Ui.circle(cx, cy, d / 2 - 1, Theme.alpha(0xFFF2F2F2, p));
+            for (int k = 0; k < 6; k++) {
+                double ang = Math.toRadians(k * 60 - 90);
+                Ui.circle(cx + (float) Math.cos(ang) * d * 0.24f, cy + (float) Math.sin(ang) * d * 0.24f, d * 0.17f,
+                    Theme.alpha(0xFF000000 | Visuals.hue(k * 60, 0.8f), p));
+            }
+            hits.add(new Object[]{new float[]{cx - d / 2, cy - d / 2, d, d}, (Runnable) () -> {
+                Config.get().put(c.key(), "rainbow");
+                playClick();
+            }});
+            // +: any colour (opens the two colour bars below)
+            cx += d + gap;
+            int custom = Visuals.parse(cur);
+            on = custom >= 0;
+            hover = Ui.in(mx, my, cx - d / 2, cy - d / 2, d, d);
+            if (on) Ui.circle(cx, cy, d / 2 + 3, Theme.alpha(th.a1(), p));
+            else if (hover) Ui.circle(cx, cy, d / 2 + 2, Theme.alpha(0x40FFFFFF, p));
+            Ui.circle(cx, cy, d / 2 + (on ? 1 : 0), Theme.alpha(0xFF0A0A0C, p));
+            Ui.circle(cx, cy, d / 2 - 1, Theme.alpha(on ? 0xFF000000 | custom : 0xFFBDBDC2, p));
+            if (!on) {
+                Ui.rect(cx - 5, cy - 1, 10, 2, Theme.alpha(0xFF111111, p));
+                Ui.rect(cx - 1, cy - 5, 2, 10, Theme.alpha(0xFF111111, p));
+            }
+            final String key = c.key();
+            hits.add(new Object[]{new float[]{cx - d / 2, cy - d / 2, d, d}, (Runnable) () -> {
+                Config cfg = Config.get();
+                cfg.put(key, Visuals.hex(Visuals.custom(cfg.num(key + "Hue", 30), cfg.num(key + "Shade", 50))));
+                playClick();
+            }});
+        }
         return total;
+    }
+
+    private final Map<String, ModDef.Slider> colorBars = new HashMap<>();
+
+    /** One of the custom colour's bars: the colour wheel (hue) or darker / lighter (shade). */
+    private float colorBar(Theme th, String base, boolean hue, float x, float y, float h, float mx, float my, float p) {
+        float w = 220;
+        controlW.put(hue ? "Custom colour" : "Darker / lighter", w);
+        ModDef.Slider sl = colorBars.computeIfAbsent(base + (hue ? "Hue" : "Shade"), k -> hue
+            ? new ModDef.Slider(k, "Custom colour", 0, 360, 1, 30, "") : new ModDef.Slider(k, "Darker / lighter", 0, 100, 1, 50, ""));
+        Config cfg = Config.get();
+        int hv = cfg.num(base + "Hue", 30), sv = cfg.num(base + "Shade", 50);
+        float ty = y + h / 2;
+        if (hue) {
+            float[] stops = new float[7];
+            int[] cols = new int[7];
+            for (int i = 0; i < 7; i++) {
+                stops[i] = i / 6f;
+                cols[i] = Theme.alpha(0xFF000000 | Visuals.hue(i * 60, 0.85f), p);
+            }
+            Ui.gradientH(x, ty - 4, w, 8, stops, cols);
+        } else {
+            Ui.gradientH(x, ty - 4, w, 8, new float[]{0, .5f, 1},
+                new int[]{Theme.alpha(0xFF000000, p), Theme.alpha(0xFF000000 | Visuals.custom(hv, 50), p), Theme.alpha(0xFFFFFFFF, p)});
+        }
+        float f = ((hue ? hv : sv) - sl.min()) / (float) (sl.max() - sl.min());
+        int knob = hue ? Visuals.custom(hv, 50) : Visuals.custom(hv, sv);
+        Ui.circle(x + w * f, ty, 8, Theme.alpha(Theme.INK, p));
+        Ui.circle(x + w * f, ty, 6, Theme.alpha(0xFF000000 | knob, p));
+        hits.add(new Object[]{new float[]{x - 6, y + 8, w + 12, h - 16}, (Runnable) () -> {
+            dragging = sl;
+            dragX = x;
+            dragW = w;
+        }});
+        if (dragging == sl) {
+            dragX = x;
+            dragW = w;
+        }
+        return w;
     }
 
     private ModDef.Slider dragging;
@@ -687,6 +776,15 @@ public class ModMenuScreen extends TCScreen {
         int raw = Math.round(sl.min() + f * (sl.max() - sl.min()));
         int v = Math.round((raw - sl.min()) / (float) sl.step()) * sl.step() + sl.min();
         Config.get().put(sl.key(), Math.max(sl.min(), Math.min(sl.max(), v)));
+        // a custom colour's bar: the colour itself follows
+        String k = sl.key();
+        for (String end : new String[]{"Hue", "Shade"}) {
+            if (k.endsWith(end) && colorBars.get(k) == sl) {
+                String base = k.substring(0, k.length() - end.length());
+                Config cfg = Config.get();
+                cfg.put(base, Visuals.hex(Visuals.custom(cfg.num(base + "Hue", 30), cfg.num(base + "Shade", 50))));
+            }
+        }
     }
 
     // ------------------------------------------------------------------ text helpers
@@ -730,7 +828,7 @@ public class ModMenuScreen extends TCScreen {
     // ------------------------------------------------------------------ input
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-        if (e.button() == 1) { // right click: a mod's or theme's settings
+        if (e.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) { // right click: a mod's or theme's settings
             float mx = Ui.mx(e.x()), my = Ui.my(e.y());
             for (int i = hits.size() - 1; i >= 0; i--) {
                 Object[] hit = hits.get(i);
@@ -746,7 +844,7 @@ public class ModMenuScreen extends TCScreen {
             }
             return true;
         }
-        if (e.button() != 0) return true;
+        if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return true;
         float mx = Ui.mx(e.x()), my = Ui.my(e.y());
         pressed = true;
         boolean wasFocus = searchFocus;
@@ -817,7 +915,7 @@ public class ModMenuScreen extends TCScreen {
 
     @Override
     public boolean charTyped(CharacterEvent e) {
-        if (!searchFocus && view.equals("modules") && sub == null && Character.isLetterOrDigit(e.codepoint())) searchFocus = true;
+        if (!searchFocus && (view.equals("modules") || view.equals("visuals")) && sub == null && Character.isLetterOrDigit(e.codepoint())) searchFocus = true;
         if (searchFocus && e.isAllowedChatCharacter() && search.length() < 40) {
             search += e.codepointAsString();
             scroll = scrollTarget = 0;

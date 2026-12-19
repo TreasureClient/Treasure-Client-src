@@ -25,7 +25,12 @@ public record ModDef(String key, String name, String desc, String cat, String ic
     public record Choice(String key, String label, List<String> values, List<String> labels, String def) implements Setting {}
 
     /** A row of colour swatches: one of several colours (values are names, argb the colours shown). */
-    public record Colors(String key, String label, List<String> values, List<Integer> argb, String def) implements Setting {
+    public record Colors(String key, String label, List<String> values, List<Integer> argb, String def, boolean any) implements Setting {
+        /** Swatches only (no Rainbow, no custom colour). */
+        public Colors(String key, String label, List<String> values, List<Integer> argb, String def) {
+            this(key, label, values, argb, def, false);
+        }
+
         /** The picked colour (0xRRGGBB, no alpha). */
         public int rgb(String picked) {
             int i = values.indexOf(picked);

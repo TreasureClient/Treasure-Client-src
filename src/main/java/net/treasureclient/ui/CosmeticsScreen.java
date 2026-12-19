@@ -932,7 +932,7 @@ public class CosmeticsScreen extends TCScreen {
             turnTo = Float.NaN; // you're turning it yourself now
             return super.mouseClicked(e, doubleClick);
         }
-        if (e.button() != 0) return true;
+        if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return true;
         float mx = Ui.mx(e.x()), my = Ui.my(e.y());
         for (int i = hits.size() - 1; i >= 0; i--) {
             float[] r = (float[]) hits.get(i)[0];

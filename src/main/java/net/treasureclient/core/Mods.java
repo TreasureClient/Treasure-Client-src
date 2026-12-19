@@ -17,6 +17,9 @@ import java.util.List;
 public final class Mods {
     public static final List<String> TABS = List.of("all", "hud", "render", "perf", "misc");
     public static final List<String> TAB_NAMES = List.of("All", "HUD", "Render", "Performance", "Misc");
+    /** The Visuals view's tabs (1.7), the same as the browser client's. */
+    public static final List<String> VIS_TABS = List.of("vis-all", "vis-anim", "vis-world");
+    public static final List<String> VIS_TAB_NAMES = List.of("All", "Animations & Looks", "World");
 
     public static final List<ModDef> ALL = new ArrayList<>();
 
@@ -44,13 +47,25 @@ public final class Mods {
         return new Colors(key, label, v, c, def);
     }
 
+    /** Colour swatches plus Rainbow and any colour (the Visuals colour picker). */
+    private static Colors colorsAny(String key, String label, String def, Object... namesAndColors) {
+        Colors c = colors(key, label, def, namesAndColors);
+        return new Colors(c.key(), c.label(), c.values(), c.argb(), c.def(), true);
+    }
+
     /** The colour a Colors setting is set to (0xRRGGBB); "theme" follows the theme's accent colour. */
     public static int color(String key) {
         for (ModDef d : ALL)
             for (Setting s : d.settings())
                 if (s instanceof Colors c && c.key().equals(key)) {
                     String v = Config.get().str(key, c.def());
-                    return v.equals("theme") ? Theme.current().a1() & 0xFFFFFF : c.rgb(v);
+                    if (v.equals("theme")) return Theme.current().a1() & 0xFFFFFF;
+                    if (c.any()) {
+                        if (v.equals("rainbow")) return Visuals.rainbow(4000L);
+                        int custom = Visuals.parse(v);
+                        if (custom >= 0) return custom;
+                    }
+                    return c.rgb(v);
                 }
         return 0xFFFFFF;
     }
@@ -116,12 +131,12 @@ public final class Mods {
         add("zoom", "Zoom", "Hold a key to zoom in", "render",
             new Slider("zoomLevel", "Strength", 10, 80, 5, 30, ""),
             new Toggle("smoothZoom", "Smooth zoom", false));
-        add("boOn", "Block Outline", "Colour and thickness of the box around the block you're looking at", "render",
-            colors("boColor", "Colour", "black", "black", 0x000000, "white", 0xFFFFFF, "red", 0xFF4A4A, "orange", 0xFF8A3C,
+        add("boOn", "Block Outline", "Colour and thickness of the box around the block you're looking at", "vis-world",
+            colorsAny("boColor", "Colour", "black", "black", 0x000000, "white", 0xFFFFFF, "red", 0xFF4A4A, "orange", 0xFF8A3C,
                 "yellow", 0xFFE066, "green", 0x5BEA6B, "cyan", 0x45E3E3, "blue", 0x4A8CFF, "purple", 0x9A6BFF, "pink", 0xFF6FA8),
             new Slider("boWidth", "Thickness", 1, 6, 1, 2, ""),
             new Slider("boAlpha", "Opacity", 10, 100, 5, 40, "%"));
-        add("hitColorOn", "Hit Color", "Change the red flash when players and mobs get hurt", "render",
+        add("hitColorOn", "Hit Color", "Change the red flash when players and mobs get hurt", "vis-anim",
             colors("hitColor", "Colour", "red", "red", 0xFF0000, "orange", 0xFF8A00, "yellow", 0xFFE000, "green", 0x30E030,
                 "cyan", 0x00E0E0, "blue", 0x3070FF, "purple", 0xA040FF, "pink", 0xFF50B0, "white", 0xFFFFFF),
             new Slider("hitAlpha", "Strength", 10, 80, 5, 50, "%"));
@@ -136,7 +151,7 @@ public final class Mods {
             new Slider("lowShieldA", "How much lower", 0, 60, 5, 30, "%"));
         add("smallTotem", "Small Totem", "Shrink the totem-pop effect on your screen", "render",
             new Slider("totemScale", "Size", 10, 100, 5, 40, "%"));
-        add("oldAnim", "1.7 Animations", "Old-school item animations: a small dip after hitting, and swinging while you eat, drink, draw a bow or block", "render",
+        add("oldAnim", "1.7 Animations", "Old-school item animations: a small dip after hitting, and swinging while you eat, drink, draw a bow or block", "vis-anim",
             new Toggle("oaNoDip", "Small item dip after a hit (instead of the big cooldown dip)", true),
             new Toggle("oaUseSwing", "Swing while eating, drinking, using a bow or blocking", true));
         ALL.add(new ModDef("betterShift", "Better Shift", "Sneaking lowers your view only a little, like 1.8, so bridging doesn't bounce the screen (camera only)",
@@ -170,9 +185,12 @@ public final class Mods {
     }
 
     public static List<ModDef> inTab(String tab) {
-        if (tab.equals("all")) return ALL;
         List<ModDef> out = new ArrayList<>();
-        for (ModDef d : ALL) if (d.cat().equals(tab)) out.add(d);
+        for (ModDef d : ALL) {
+            boolean vis = d.cat().startsWith("vis-");
+            // Modules "All" leaves the Visuals mods out; Visuals "All" shows only them
+            if (tab.equals("all") ? !vis : tab.equals("vis-all") ? vis : d.cat().equals(tab)) out.add(d);
+        }
         return out;
     }
 

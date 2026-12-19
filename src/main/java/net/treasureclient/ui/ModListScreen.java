@@ -323,13 +323,13 @@ public class ModListScreen extends TCScreen {
     // ------------------------------------------------------------------ input
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-        if (e.button() != 0 && e.button() != 1) return true;
+        if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT) return true;
         float mx = Ui.mx(e.x()), my = Ui.my(e.y());
         for (int i = hits.size() - 1; i >= 0; i--) {
             Object[] h = hits.get(i);
             float[] r = (float[]) h[0];
             if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-                if (e.button() == 0) ((Runnable) h[1]).run();
+                if (e.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) ((Runnable) h[1]).run();
                 else if (h.length > 2 && h[2] != null) ((Runnable) h[2]).run();  // right click: the row's settings
                 return true;
             }

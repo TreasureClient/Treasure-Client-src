@@ -119,7 +119,7 @@ public class TitleScreenTC extends TCScreen {
         float lh = 22;
         Ui.image(Ui.chest(), x, y, lh * 91f / 92f, lh, 91, 92, Theme.alpha(0xFFFFFFFF, p));
         Ui.text(Ui.BRAND, "TREASURE CLIENT", x + lh * 91f / 92f + 10, y + (lh - Ui.lineH(Ui.BRAND, 15)) / 2, 15, Theme.alpha(Theme.INK, p), .14f, 0);
-        String ver = "1.6 · " + SharedConstants.getCurrentVersion().name();
+        String ver = "1.7 · " + SharedConstants.getCurrentVersion().name();
         float vw = Ui.width(Ui.MONO, ver.toUpperCase(Locale.ROOT), 11.5f, .06f);
         Ui.mono(ver, Ui.vw * 0.95f - vw, y + (lh - Ui.lineH(Ui.MONO, 11.5f)) / 2, 11.5f, Theme.alpha(Theme.INK_DIM, p), .06f);
     }
@@ -298,7 +298,7 @@ public class TitleScreenTC extends TCScreen {
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
         if (super.mouseClicked(e, doubleClick)) return true; // the player (drag to spin)
-        if (e.button() != 0) return false;
+        if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return false;
         float mx = Ui.mx(e.x()), my = Ui.my(e.y());
         if (hover >= 0 && !keyboard) {
             choose(hover);

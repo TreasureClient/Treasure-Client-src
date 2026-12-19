@@ -14,8 +14,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class MouseHandlerMixin {
     @Inject(method = "onButton", at = @At("HEAD"))
     private void treasureclient$cps(long window, MouseButtonInfo info, int action, CallbackInfo ci) {
-        if (action == 1 && net.treasureclient.compat.V.screen() == null && (info.button() == 0 || info.button() == 1)) {
-            Trackers.click(info.button() == 0);
+        if (action == 1 && net.treasureclient.compat.V.screen() == null && (info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT || info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT)) {
+            Trackers.click(info.button() == com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT);
         }
     }
 }
