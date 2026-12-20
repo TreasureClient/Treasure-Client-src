@@ -1,6 +1,10 @@
 package net.minecraft.client.renderer.entity;
 
 import net.lax1dude.eaglercraft.opengl.GlStateManager;
+import net.lax1dude.eaglercraft.opengl.RealOpenGLEnums;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.OpenGlHelper;
+import net.minecraft.client.renderer.entity.layers.LayerRenderer;
 import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.passive.EntitySquid;
 import net.minecraft.util.ResourceLocation;
@@ -19,6 +23,54 @@ final class RenderViaMob extends RenderLiving<EntityLiving> {
 		super(rm, model, shadow);
 		this.tex = tex;
 		this.tentacles = tentacles;
+	}
+
+	/**
+	 * An extra layer over the mob, drawn with its own model and texture like the modern game:
+	 * see-through with a scrolling texture (the breeze's wind) or glowing (the breeze's eyes).
+	 */
+	void addViaLayer(final TCViaModel layerModel, final ResourceLocation layerTex, final boolean glow, final float scroll) {
+		this.addLayer(new LayerRenderer<EntityLiving>() {
+			public void doRenderLayer(EntityLiving e, float limbSwing, float limbSwingAmount, float partialTicks,
+					float ageInTicks, float netHeadYaw, float headPitch, float scale) {
+				RenderViaMob.this.bindTexture(layerTex);
+				GlStateManager.enableBlend();
+				if (glow) {
+					GlStateManager.disableAlpha();
+					GlStateManager.blendFunc(RealOpenGLEnums.GL_ONE, RealOpenGLEnums.GL_ONE);
+					GlStateManager.depthMask(!e.isInvisible());
+					OpenGlHelper.setLightmapTextureCoords(OpenGlHelper.lightmapTexUnit, 61680.0F, 0.0F);
+					Minecraft.getMinecraft().entityRenderer.func_191514_d(true);
+				} else {
+					GlStateManager.blendFunc(RealOpenGLEnums.GL_SRC_ALPHA, RealOpenGLEnums.GL_ONE_MINUS_SRC_ALPHA);
+					GlStateManager.depthMask(false);
+					GlStateManager.disableCull();
+					GlStateManager.matrixMode(RealOpenGLEnums.GL_TEXTURE);
+					GlStateManager.loadIdentity();
+					GlStateManager.translate(ageInTicks * scroll % 1.0F, 0.0F, 0.0F);
+					GlStateManager.matrixMode(RealOpenGLEnums.GL_MODELVIEW);
+				}
+				GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+				layerModel.setModelAttributes(RenderViaMob.this.getMainModel());
+				layerModel.render(e, limbSwing, limbSwingAmount, ageInTicks, netHeadYaw, headPitch, scale);
+				if (glow) {
+					Minecraft.getMinecraft().entityRenderer.func_191514_d(false);
+					RenderViaMob.this.setLightmap(e);
+					GlStateManager.enableAlpha();
+				} else {
+					GlStateManager.matrixMode(RealOpenGLEnums.GL_TEXTURE);
+					GlStateManager.loadIdentity();
+					GlStateManager.matrixMode(RealOpenGLEnums.GL_MODELVIEW);
+					GlStateManager.enableCull();
+				}
+				GlStateManager.depthMask(true);
+				GlStateManager.disableBlend();
+			}
+
+			public boolean shouldCombineTextures() {
+				return false;
+			}
+		});
 	}
 
 	protected ResourceLocation getEntityTexture(EntityLiving entity) {

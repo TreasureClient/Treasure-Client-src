@@ -1,7 +1,15 @@
 package net.minecraft.client.renderer.entity;
 
 import net.minecraft.entity.Entity;
+import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.monster.EntityBlaze;
+import net.minecraft.entity.monster.EntityShulker;
+import net.minecraft.entity.passive.EntityLlama;
+import net.minecraft.entity.projectile.EntityLlamaSpit;
+import net.minecraft.entity.projectile.EntityShulkerBullet;
+import net.minecraft.entity.projectile.EntitySnowball;
+import net.minecraft.util.math.AxisAlignedBB;
+import net.minecraft.world.World;
 import net.minecraft.entity.monster.EntityIronGolem;
 import net.minecraft.entity.monster.EntityMagmaCube;
 import net.minecraft.entity.monster.EntityPigZombie;
@@ -41,9 +49,9 @@ public final class TCViaMobs {
 			TURTLE = 14, TRADER_LLAMA = 15, FOX = 16, PANDA = 17, PILLAGER = 18, WANDERING_TRADER = 19,
 			RAVAGER = 20, HOGLIN = 21, ZOGLIN = 22, SNIFFER = 23, ARMADILLO = 24, PIGLIN = 25, PIGLIN_BRUTE = 26,
 			STRIDER = 27, FROG = 28, COPPER_GOLEM = 29, WARDEN = 30, CREAKING = 31, ALLAY = 32, GOAT = 33,
-			CAMEL = 34, BOGGED = 35, PARCHED = 36, COUNT = 37;
+			CAMEL = 34, BOGGED = 35, PARCHED = 36, BREEZE = 37, WIND_CHARGE = 38, COUNT = 39;
 
-	private static RenderViaMob[] cache;
+	private static Render<?>[] cache;
 
 	/** Called when an entity's custom name changes on the client. */
 	public static void onName(Entity e) {
@@ -54,7 +62,37 @@ public final class TCViaMobs {
 				t = match(net.minecraft.util.text.TextFormatting.getTextWithoutFormattingCodes(n).trim().toLowerCase(), e);
 			}
 		}
+		// a wind charge found by its spawn stays one when its (empty) name arrives
+		if (t == 0 && e.tcViaMob == WIND_CHARGE && !(e instanceof EntityLivingBase)) return;
+		boolean newCharge = t == WIND_CHARGE && e.tcViaMob != WIND_CHARGE;
 		e.tcViaMob = (byte) t;
+		if (newCharge) TCViaAnimations.onWindCharge(e.world, e.posX, e.posY, e.posZ);
+	}
+
+	public static boolean isBreeze(Entity e) {
+		return e.tcViaMob == BREEZE;
+	}
+
+	public static boolean isWindCharge(Entity e) {
+		return e.tcViaMob == WIND_CHARGE;
+	}
+
+	/**
+	 * A llama spit or shulker bullet is spawning here. ViaBackwards sends wind charges as one of
+	 * those; a real one always starts right next to a llama or shulker, so with none nearby it is a
+	 * wind charge. Then it skips the spit's splash particles and gets the wind charge look.
+	 */
+	public static boolean windChargeSpawn(World w, double x, double y, double z, boolean spit) {
+		if (w == null || !net.minecraft.client.gui.TreasureMods.viaEnabled()) return false;
+		AxisAlignedBB box = new AxisAlignedBB(x - 4.0D, y - 4.0D, z - 4.0D, x + 4.0D, y + 4.0D, z + 4.0D);
+		if (!w.getEntitiesWithinAABB(spit ? EntityLlama.class : EntityShulker.class, box).isEmpty()) return false;
+		TCViaAnimations.onWindCharge(w, x, y, z);
+		return true;
+	}
+
+	/** Marks a just-spawned projectile as a wind charge (see {@link #windChargeSpawn}). */
+	public static void markWindCharge(Entity e) {
+		e.tcViaMob = WIND_CHARGE;
 	}
 
 	/** Squids that are really fish keep the server's facing instead of squid steering. */
@@ -100,15 +138,18 @@ public final class TCViaMobs {
 		case "camel": return e instanceof EntityDonkey ? CAMEL : 0;
 		case "bogged": return e instanceof EntityStray ? BOGGED : 0;
 		case "parched": return e instanceof EntitySkeleton ? PARCHED : 0;
+		case "breeze": return e instanceof EntityBlaze ? BREEZE : 0;
+		case "wind charge": return e instanceof EntityLlamaSpit || e instanceof EntityShulkerBullet
+				|| e instanceof EntitySnowball ? WIND_CHARGE : 0;
 		default: return 0;
 		}
 	}
 
 	/** The modern renderer for this type, built the first time it is needed. */
-	static RenderViaMob renderer(RenderManager rm, int type) {
+	static Render<?> renderer(RenderManager rm, int type) {
 		if (type <= 0 || type >= COUNT) return null;
-		if (cache == null) cache = new RenderViaMob[COUNT];
-		RenderViaMob r = cache[type];
+		if (cache == null) cache = new Render<?>[COUNT];
+		Render<?> r = cache[type];
 		if (r == null) {
 			try {
 				r = create(rm, type);
@@ -132,7 +173,21 @@ public final class TCViaMobs {
 		return new RenderViaMob(rm, new TCViaModel(model, w, h, flags, hide), shadow, (flags & TCViaModel.TENT) != 0, t);
 	}
 
-	private static RenderViaMob create(RenderManager rm, int type) {
+	/** The breeze: body, see-through wind and glowing eyes, all moving with ViaAnimations. */
+	private static RenderViaMob breeze(RenderManager rm) {
+		TCViaModel body = new TCViaModel(TCViaModelData.BREEZE, 32, 32, 0, new String[] { "eyes" });
+		body.animKind = TCViaAnimations.KIND_BREEZE;
+		RenderViaMob r = new RenderViaMob(rm, body, 0.5F, false, tex("breeze"));
+		TCViaModel wind = new TCViaModel(TCViaModelData.BREEZE_WIND, 128, 128, 0, null);
+		wind.animKind = TCViaAnimations.KIND_BREEZE;
+		r.addViaLayer(wind, tex("breeze_wind"), false, 0.02F);
+		TCViaModel eyes = new TCViaModel(TCViaModelData.BREEZE_EYES, 32, 32, 0, null);
+		eyes.animKind = TCViaAnimations.KIND_BREEZE;
+		r.addViaLayer(eyes, tex("breeze_eyes"), true, 0.0F);
+		return r;
+	}
+
+	private static Render<?> create(RenderManager rm, int type) {
 		final int L = TCViaModel.LOOK, G = TCViaModel.LEGS, A = TCViaModel.ARMS, F = TCViaModel.FISH;
 		final int BIPED = L | G | A, QUAD = L | G;
 		switch (type) {
@@ -176,6 +231,8 @@ public final class TCViaMobs {
 		case CAMEL: return mob(rm, TCViaModelData.CAMEL, 128, 128, QUAD, null, 0.7F, "camel");
 		case BOGGED: return mob(rm, TCViaModelData.SKELETON, 64, 32, BIPED, null, 0.5F, "bogged");
 		case PARCHED: return mob(rm, TCViaModelData.PARCHED, 64, 64, BIPED, null, 0.5F, "parched");
+		case BREEZE: return breeze(rm);
+		case WIND_CHARGE: return new RenderViaWindCharge(rm);
 		default: return null;
 		}
 	}

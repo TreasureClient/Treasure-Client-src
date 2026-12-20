@@ -122,6 +122,10 @@ public class TreasureMods {
 	// Default ON; viatrade=0 turns it off.
 	private static boolean viaTrade = true;
 	public static boolean viaTrade() { return via && viaTrade; }
+	// ViaAnimations: modern mobs behind ViaBackwards stand-ins move with their official modern
+	// animations (and modern projectiles like the wind charge get their real look). Default ON; viaanim=0 turns it off.
+	private static boolean viaAnim = true;
+	public static boolean viaAnim() { return via && viaAnim; }
 
 	// Performance modpack: one switch for all ported performance mods. Default ON; overlay
 	// writes perfpack=0 to turn it off, which runs the game like vanilla. The single mods'
@@ -523,6 +527,7 @@ public class TreasureMods {
 			boolean depixOn = false;
 			int depixQ = 4;
 			viaTrade = true;
+			viaAnim = true;
 			dynRes = false;
 			dynFov = false;
 			entityDistance = 0;
@@ -592,6 +597,7 @@ public class TreasureMods {
 				else if (k.equals("depix")) depixOn = v.equals("1");
 				else if (k.equals("depixQ")) depixQ = depixSamples(v);
 				else if (k.equals("viatrade")) viaTrade = v.equals("1");
+				else if (k.equals("viaanim")) viaAnim = v.equals("1");
 				else if (k.equals("dynres")) dynRes = v.equals("1");
 				else if (k.equals("dynfov")) dynFov = v.equals("1");
 				else if (k.equals("pcull")) particleCulling = v.equals("1");

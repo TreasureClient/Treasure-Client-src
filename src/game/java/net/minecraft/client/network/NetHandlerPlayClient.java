@@ -452,7 +452,15 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient {
 			break;
 		}
 
-		if (packetIn.getType() == 68) {
+		if (packetIn.getType() == 68 && net.minecraft.client.renderer.entity.TCViaMobs.windChargeSpawn(this.clientWorldController, d0, d1, d2, true)) {
+			// Treasure Client: a wind charge sent as llama spit: no spit splash, drawn as a wind charge
+			entity = new EntityLlamaSpit(this.clientWorldController);
+			entity.setPosition(d0, d1, d2);
+			entity.motionX = (double) packetIn.getSpeedX() / 8000.0D;
+			entity.motionY = (double) packetIn.getSpeedY() / 8000.0D;
+			entity.motionZ = (double) packetIn.getSpeedZ() / 8000.0D;
+			net.minecraft.client.renderer.entity.TCViaMobs.markWindCharge(entity);
+		} else if (packetIn.getType() == 68) {
 			entity = new EntityLlamaSpit(this.clientWorldController, d0, d1, d2,
 					(double) packetIn.getSpeedX() / 8000.0D, (double) packetIn.getSpeedY() / 8000.0D,
 					(double) packetIn.getSpeedZ() / 8000.0D);
@@ -494,6 +502,9 @@ public class NetHandlerPlayClient implements INetHandlerPlayClient {
 			entity = new EntityShulkerBullet(this.clientWorldController, d0, d1, d2,
 					(double) packetIn.getSpeedX() / 8000.0D, (double) packetIn.getSpeedY() / 8000.0D,
 					(double) packetIn.getSpeedZ() / 8000.0D);
+			if (net.minecraft.client.renderer.entity.TCViaMobs.windChargeSpawn(this.clientWorldController, d0, d1, d2, false)) {
+				net.minecraft.client.renderer.entity.TCViaMobs.markWindCharge(entity); // a wind charge sent as a shulker bullet
+			}
 			b = true;
 		} else if (packetIn.getType() == 62) {
 			entity = new EntityEgg(this.clientWorldController, d0, d1, d2);
