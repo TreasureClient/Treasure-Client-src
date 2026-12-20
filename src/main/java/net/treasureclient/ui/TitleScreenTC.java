@@ -260,14 +260,8 @@ public class TitleScreenTC extends TCScreen {
 
     private void act(String code) {
         switch (code) {
-            case "sp" -> {
-                originalLists = false;
-                V.open(new WorldsScreen(this));
-            }
-            case "mp" -> {
-                originalLists = false;
-                V.open(new ServersScreen(this));
-            }
+            case "sp" -> V.open(new WorldsScreen(this));
+            case "mp" -> V.open(new ServersScreen(this));
             case "tcs" -> V.open(new ModMenuScreen(this));
             case "mods" -> V.open(new ModListScreen(this));
             case "cos" -> V.open(new CosmeticsScreen(this));
@@ -338,8 +332,6 @@ public class TitleScreenTC extends TCScreen {
         return super.keyPressed(e);
     }
 
-    /** You pressed "Minecraft's own list": keep showing its world and server lists until you're back here. */
-    static boolean originalLists;
 
     /** Whether the vanilla title screen should be replaced (always, unless turned off in the config). */
     public static boolean replaces(Screen s) {
@@ -358,8 +350,8 @@ public class TitleScreenTC extends TCScreen {
         if (s == null) return new TitleScreenTC();
         // the same for its world and server lists (after leaving a server, for example). Only the exact
         // ones: another mod's own version of them is left alone.
-        if (!originalLists && s.getClass() == SelectWorldScreen.class) return new WorldsScreen(new TitleScreenTC());
-        if (!originalLists && s.getClass() == JoinMultiplayerScreen.class) return new ServersScreen(new TitleScreenTC());
+        if (s.getClass() == SelectWorldScreen.class) return new WorldsScreen(new TitleScreenTC());
+        if (s.getClass() == JoinMultiplayerScreen.class) return new ServersScreen(new TitleScreenTC());
         return s;
     }
 

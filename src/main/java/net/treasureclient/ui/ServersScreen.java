@@ -270,37 +270,29 @@ public class ServersScreen extends TCListScreen {
     }
 
     @Override
-    protected float rightIconW() {
-        return 22;
+    protected int rightIconW() {
+        return 10;
     }
 
-    /** Five signal bars: more and greener = faster; they run while pinging; red when it can't be joined. */
+    /** Minecraft's own signal bars (green = fast, red cross = can't connect), animated while pinging, like the browser. */
     @Override
-    protected void drawRightIcon(int i, float x, float cy, float alpha) {
+    protected void drawRightIcon(int i, int x, int y) {
         ServerData s = server(i);
-        int lit, color = 0xFF7FD38A;
-        boolean pinging = false;
+        String sprite;
         switch (isLan(i) ? ServerData.State.SUCCESSFUL : s.state()) {
             case SUCCESSFUL -> {
                 long p = isLan(i) ? 0 : s.ping;
-                lit = p < 150 ? 5 : p < 300 ? 4 : p < 600 ? 3 : p < 1000 ? 2 : 1;
-                if (lit < 4) color = lit == 3 ? 0xFFE8C14A : 0xFFFF7B6B;
+                sprite = "ping_" + (p < 150 ? 5 : p < 300 ? 4 : p < 600 ? 3 : p < 1000 ? 2 : 1);
             }
-            case INCOMPATIBLE, UNREACHABLE -> {
-                lit = 1;
-                color = 0xFFFF7B6B;
-            }
+            case INCOMPATIBLE -> sprite = "incompatible";
+            case UNREACHABLE -> sprite = "unreachable";
             default -> {
-                pinging = true;
-                lit = (int) ((System.currentTimeMillis() / 130 + i * 2L) % 5);
-                color = Theme.INK;
+                int l = (int) ((System.currentTimeMillis() / 100L + i * 2L) & 7L);
+                if (l > 4) l = 8 - l;
+                sprite = "pinging_" + (l + 1);
             }
         }
-        for (int b = 0; b < 5; b++) {
-            float h = 5 + b * 2.6f;
-            boolean on = pinging ? b == lit : b < lit;
-            Ui.rect(x + b * 4.5f, cy + 8 - h, 3, h, Theme.alpha(on ? color : 0x2EECEBE6, alpha));
-        }
+        net.treasureclient.compat.Gfx.sprite(Identifier.withDefaultNamespace("server_list/" + sprite), x, y, 10, 8);
     }
 
     @Override
@@ -439,9 +431,9 @@ public class ServersScreen extends TCListScreen {
         boolean ok = blocked() == null, pick = ok && i >= 0 && i < count(), mine = pick && !isLan(i);
         return List.of(
             new Action("Edit", mine, false, () -> edit(i)),
-            new Action("Delete", mine, false, () -> delete(i)),
             new Action("Direct", ok, false, this::direct),
             new Action("Refresh", ok, false, this::again),
+            new Action("Delete", mine, false, () -> delete(i)),
             new Action("Join", pick, true, () -> onPrimary(i)));
     }
 
@@ -483,9 +475,4 @@ public class ServersScreen extends TCListScreen {
         V.open(new WorldsScreen(parent));
     }
 
-    @Override
-    protected void openOriginal() {
-        TitleScreenTC.originalLists = true;
-        V.open(new JoinMultiplayerScreen(parent));
-    }
 }

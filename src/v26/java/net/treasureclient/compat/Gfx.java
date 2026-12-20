@@ -37,6 +37,15 @@ public final class Gfx {
         g.text(Minecraft.getInstance().font, c, x, y, argb, false);
     }
 
+    public static void text(Component c, int x, int y, int argb, boolean shadow) {
+        g.text(Minecraft.getInstance().font, c, x, y, argb, shadow);
+    }
+
+    /** One of Minecraft's GUI sprites (textures/gui/sprites/...). */
+    public static void sprite(Identifier id, int x, int y, int w, int h) {
+        g.blitSprite(RenderPipelines.GUI_TEXTURED, id, x, y, w, h);
+    }
+
     public static void scissor(int x0, int y0, int x1, int y1) {
         g.enableScissor(x0, y0, x1, y1);
     }

@@ -31,7 +31,7 @@ Performance (32):
   serverpingerfixer                1.1.1                                    release
   sodium                           mc26.1.1-0.8.9-fabric                    release
   sodium-extra                     mc26.1.1-0.8.7+fabric                    release
-  structure-layout-optimizer       1.1.5+26.1-fabric                        release
+  structure-layout-optimizer       1.1.7+26.1-fabric                        release
   zfastnoise                       1.1.1+26.1                               release
 
 Quality of life (10):

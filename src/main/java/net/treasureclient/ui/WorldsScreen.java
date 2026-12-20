@@ -71,7 +71,7 @@ public class WorldsScreen extends TCListScreen {
         System.err.println("[Treasure Client] couldn't load the world list: " + e);
         loading = null;
         loadedOnce = true;
-        error = "Your worlds couldn't be read. Try \"Minecraft's own list\" below.";
+        error = "Your worlds couldn't be read. Restart Minecraft, or check your saves folder.";
         fill(List.of());
     }
 
@@ -283,9 +283,4 @@ public class WorldsScreen extends TCListScreen {
         V.open(new ServersScreen(parent));
     }
 
-    @Override
-    protected void openOriginal() {
-        TitleScreenTC.originalLists = true;
-        V.open(new SelectWorldScreen(parent));
-    }
 }

@@ -8,22 +8,24 @@ import java.util.Map;
 
 import com.mojang.blaze3d.platform.InputConstants;
 
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.CharacterEvent;
 import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
+import net.treasureclient.compat.Gfx;
 import net.treasureclient.compat.TCScreen;
 import net.treasureclient.compat.V;
-import net.treasureclient.core.Anim;
 import net.treasureclient.core.Theme;
 
 /**
- * Treasure Client 1.6: the list shared by Singleplayer and Multiplayer, the same idea as the browser
- * client's. One panel in the middle of the screen:
+ * Treasure Client: the list shared by Singleplayer and Multiplayer, drawn exactly like the browser
+ * client's (GuiTCList): the same sizes in Minecraft's GUI units, Minecraft's font and the same colours.
+ * One panel in the middle of the screen:
  *
  *   top:    back, Singleplayer | Multiplayer, search, sort, "+ New world" / "+ Add server"
- *   middle: one slim row per world or server
+ *   middle: one slim row per world or server; it scrolls by whole rows inside the panel
  *   bottom: the one you picked (icon, name, details) and its buttons; the main one (Play / Join) last
  *
  * Keys: up/down pick, Enter plays or joins, start typing (or press /) to search, Esc goes back.
@@ -32,20 +34,24 @@ public abstract class TCListScreen extends TCScreen {
     /** A button in the bottom bar. */
     protected record Action(String label, boolean enabled, boolean primary, Runnable run) {}
 
-    private static final float ROW = 56, ICON = 40, HEAD = 64, FOOT = 78;
+    private static final int ROW_H = 26, ICON = 20;
 
     protected final Screen parent;
     protected String search = "";
     /** The picked item, as an index into the screen's own list (-1 = none). */
     protected int selected = -1;
     private final List<Integer> shown = new ArrayList<>();
-    private float scroll, scrollTarget, listTop, listH;
-    private float px, py, pw, ph;
-    private boolean dragBar;
-    private final long openedAt = System.nanoTime();
+    /** First shown row (in the filtered, sorted order). */
+    private int first;
+    private boolean dragBar, searchFocus;
+    private long lastClickAt, cursorAt = System.currentTimeMillis();
+    private int lastClickItem = -1;
+    private int px, py, pw, ph, listTop, listBottom, rowX, rowW, tabX, tabY, tabSpW, tabMpW;
+    /** Clickable boxes of the last frame: {x, y, w, h}, the action, and whether it clicks. */
     private final List<Object[]> hits = new ArrayList<>();
+    /** Each button's hover fill (0..1) and when it was last drawn, like the browser's buttons. */
+    private final Map<String, float[]> fills = new HashMap<>();
     private String tip;
-    private final Map<String, String> cut = new HashMap<>();
 
     protected TCListScreen(Component title, Screen parent) {
         super(title);
@@ -72,12 +78,13 @@ public abstract class TCListScreen extends TCScreen {
 
     protected abstract void drawIcon(int i, float x, float y, float size, float alpha);
 
-    /** Room for something small at the far right of a row (the ping bars). */
-    protected float rightIconW() {
+    /** Room for something small at the far right of a row (the ping bars), in GUI units. */
+    protected int rightIconW() {
         return 0;
     }
 
-    protected void drawRightIcon(int i, float x, float y, float alpha) {}
+    /** Draws it with its top left corner at x, y (GUI units). */
+    protected void drawRightIcon(int i, int x, int y) {}
 
     /** Text shown while the mouse is on the right side of a row (a server's player list), or null. */
     protected String rowTip(int i) {
@@ -109,12 +116,34 @@ public abstract class TCListScreen extends TCScreen {
 
     protected abstract void openOther();
 
-    /** Opens Minecraft's own list (other mods add their buttons there). */
-    protected abstract void openOriginal();
-
     /** Extra keys (true = used). */
     protected boolean onKey(KeyEvent e) {
         return false;
+    }
+
+    // ------------------------------------------------------------------ layout (the browser's numbers)
+    private Font font() {
+        return minecraft.font;
+    }
+
+    private void layout() {
+        pw = Math.min(width - 12, Math.max(300, Math.min(700, (int) (width * 0.94f))));
+        ph = Math.min(height - 12, Math.max(170, Math.min(440, (int) (height * 0.86f))));
+        px = (width - pw) / 2;
+        py = (height - ph) / 2;
+        listTop = py + 32;
+        listBottom = py + ph - 36;
+        rowX = px + 5;
+        rowW = pw - 16;
+        tabX = px + 32;
+        tabY = py + 6;
+        tabSpW = font().width("Singleplayer") + 18;
+        tabMpW = font().width("Multiplayer") + 18;
+    }
+
+    private int visibleRows() {
+        layout();
+        return Math.max(1, (listBottom - listTop - 2) / ROW_H);
     }
 
     // ------------------------------------------------------------------ the list
@@ -134,22 +163,24 @@ public abstract class TCListScreen extends TCScreen {
     }
 
     private void clampScroll() {
-        scrollTarget = Math.max(0, Math.min(Math.max(0, shown.size() * ROW - listH), scrollTarget));
+        int max = Math.max(0, shown.size() - visibleRows());
+        first = Math.max(0, Math.min(max, first));
     }
 
     /** Picks an item and scrolls so it shows. */
     protected void select(int i) {
         selected = i;
-        int pos = shown.indexOf(i);
-        if (pos < 0 || listH <= 0) return;
-        if (pos * ROW < scrollTarget) scrollTarget = pos * ROW;
-        else if ((pos + 1) * ROW > scrollTarget + listH) scrollTarget = (pos + 1) * ROW - listH;
+        int pos = shown.indexOf(i), rows = visibleRows();
+        if (pos < 0) return;
+        if (pos < first) first = pos;
+        if (pos >= first + rows) first = pos - rows + 1;
         clampScroll();
     }
 
     private void typed(String s) {
         search = s;
-        scroll = scrollTarget = 0;
+        first = 0;
+        cursorAt = System.currentTimeMillis();
         refresh();
         // never leave a hidden row picked: the buttons would act on something you can't see
         if (!shown.contains(selected)) selected = shown.isEmpty() || s.isBlank() ? -1 : shown.get(0);
@@ -165,272 +196,346 @@ public abstract class TCListScreen extends TCScreen {
             net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.0f));
     }
 
-    // ------------------------------------------------------------------ drawing
-    @Override
-    protected void draw(int mouseX, int mouseY, float delta) {
+    // ------------------------------------------------------------------ colours (the browser's TreasureButtons)
+    private static int panelBg(Theme th) {
+        return switch (th.id()) {
+            case "sakura" -> 0xE6220C18;
+            case "dark" -> 0xE60E0E12;
+            case "tropical" -> 0xE6071D22;
+            case "frost" -> 0xE6031019;
+            case "terracotta" -> 0xE6241206;
+            case "forest" -> 0xE60C2410;
+            default -> 0xE6140D06;
+        };
+    }
+
+    private static int lerp(int a, int b, float t) {
+        int aa = a >>> 24 & 255, ar = a >>> 16 & 255, ag = a >>> 8 & 255, ab = a & 255;
+        int ba = b >>> 24 & 255, br = b >>> 16 & 255, bg = b >>> 8 & 255, bb = b & 255;
+        return (int) (aa + (ba - aa) * t) << 24 | (int) (ar + (br - ar) * t) << 16 | (int) (ag + (bg - ag) * t) << 8 | (int) (ab + (bb - ab) * t);
+    }
+
+    private static void fill(int x0, int y0, int x1, int y1, int argb) {
+        if (x1 > x0 && y1 > y0 && (argb >>> 24) != 0) Gfx.fill(x0, y0, x1, y1, argb);
+    }
+
+    /** A rectangle with the corners cut by 2 pixels, like the browser's. */
+    private static void roundedRect(int x, int y, int w, int h, int c) {
+        if (w <= 0 || h <= 0) return;
+        int x2 = x + w, y2 = y + h;
+        fill(x, y + 2, x2, y2 - 2, c);
+        fill(x + 2, y, x2 - 2, y + 1, c);
+        fill(x + 1, y + 1, x2 - 1, y + 2, c);
+        fill(x + 2, y2 - 1, x2 - 2, y2, c);
+        fill(x + 1, y2 - 2, x2 - 1, y2 - 1, c);
+    }
+
+    private static void roundedOutline(int x, int y, int w, int h, int c) {
+        if (w <= 0 || h <= 0) return;
+        int x2 = x + w, y2 = y + h;
+        fill(x + 2, y, x2 - 2, y + 1, c);
+        fill(x + 2, y2 - 1, x2 - 2, y2, c);
+        fill(x, y + 2, x + 1, y2 - 2, c);
+        fill(x2 - 1, y + 2, x2, y2 - 2, c);
+        fill(x + 1, y + 1, x + 2, y + 2, c);
+        fill(x2 - 2, y + 1, x2 - 1, y + 2, c);
+        fill(x + 1, y2 - 2, x + 2, y2 - 1, c);
+        fill(x2 - 2, y2 - 2, x2 - 1, y2 - 1, c);
+    }
+
+    private void text(String s, int x, int y, int argb, boolean shadow) {
+        if (s != null && !s.isEmpty()) Gfx.text(Component.literal(s), x, y, argb, shadow);
+    }
+
+    /** Cuts text (which may have colour codes) to a width, with "..." when it doesn't fit. */
+    private String trim(String s, int w) {
+        if (s == null) return "";
+        if (font().width(s) <= w) return s;
+        return font().plainSubstrByWidth(s, Math.max(0, w - font().width("..."))) + "...";
+    }
+
+    private static boolean in(int mx, int my, int x, int y, int w, int h) {
+        return mx >= x && mx < x + w && my >= y && my < y + h;
+    }
+
+    private void hit(int x, int y, int w, int h, Runnable run, boolean sound) {
+        hits.add(new Object[]{new int[]{x, y, w, h}, run, sound});
+    }
+
+    /** A world's or server's picture (the screens draw it in the 1.5 look's units). */
+    private void icon(int i, int x, int y, int size) {
         Ui.begin();
         try {
-            float mx = Ui.mx(mouseX), my = Ui.my(mouseY);
-            hits.clear();
-            tip = null;
-            Theme th = Theme.current();
-            if (minecraft.level == null) TitleBackground.draw(th);
-            Ui.rect(0, 0, Ui.vw, Ui.vh, 0x8008080A);
-            float p = Anim.since(openedAt, 350, 0);
-            pw = Math.min(Ui.vw - 24, Math.max(900, Math.min(1180, Ui.vw * 0.86f)));
-            ph = Math.min(Ui.vh - 60, Math.max(420, Math.min(860, Ui.vh * 0.84f)));
-            px = (Ui.vw - pw) / 2;
-            py = (Ui.vh - ph) / 2 - 8 + 10 * (1 - p);
-            Ui.round(px, py, pw, ph, 8, Theme.alpha(0x2EECEBE6, p));
-            Ui.round(px + 1, py + 1, pw - 2, ph - 2, 7, Theme.alpha(0xF00D0D10, p));
-            listTop = py + HEAD;
-            listH = ph - HEAD - FOOT;
-            clampScroll();
-            Ui.rect(px + 1, listTop - 1, pw - 2, 1, Theme.alpha(Theme.INK_FAINT, p));
-            Ui.rect(px + 1, listTop + listH, pw - 2, 1, Theme.alpha(Theme.INK_FAINT, p));
-            drawRows(th, mx, my, p);
-            drawHead(th, mx, my, p);
-            drawFoot(th, mx, my, p);
-            drawUnder(mx, my, p);
-            if (tip != null) drawTip(mx, my);
+            drawIcon(i, Ui.mx(x), Ui.my(y), Ui.mx(size), 1f);
         } finally {
             Ui.end();
         }
     }
 
-    private void hit(float x, float y, float w, float h, Runnable run) {
-        hits.add(new Object[]{new float[]{x, y, w, h}, run});
-    }
-
-    /** A button; returns its width. The main one is filled with the theme colour. */
-    private float button(Theme th, String label, float x, float y, boolean enabled, boolean primary, float mx, float my, float p, Runnable run) {
-        float w = buttonW(label, primary), h = 36;
-        boolean hover = enabled && Ui.in(mx, my, x, y, w, h);
-        float a = enabled ? p : p * .4f;
-        if (primary) {
-            Ui.round(x, y, w, h, 5, Theme.alpha(th.a1(), a));
-            if (hover) Ui.round(x, y, w, h, 5, Theme.alpha(0x33FFFFFF, a));
+    /** A button, drawn like the browser's: hollow, filling with the theme colour on hover; the main one stays filled. */
+    private void button(Theme th, String label, int x, int y, int w, boolean enabled, boolean primary, int mx, int my, Runnable run) {
+        int h = 20;
+        boolean hovered = in(mx, my, x, y, w, h);
+        float[] st = fills.computeIfAbsent(label, k -> new float[2]);
+        long now = System.currentTimeMillis();
+        float dt = st[1] == 0 ? 0 : Math.min(0.05f, (now - (long) st[1]) / 1000f);
+        st[1] = now;
+        float target = hovered && enabled ? 1 : 0, speed = dt / 0.14f;
+        st[0] = st[0] < target ? Math.min(target, st[0] + speed) : Math.max(target, st[0] - speed);
+        float f = primary && enabled ? 1f : st[0];
+        int color;
+        boolean shadow = true;
+        if (!enabled) {
+            roundedRect(x, y, w, h, 0x99000000);
+            roundedOutline(x, y, w, h, 0xFF3A3A3A);
+            color = 0xFF6A6A6A;
         } else {
-            Ui.round(x, y, w, h, 5, Theme.alpha(hover ? th.a1() : 0x33ECEBE6, a));
-            Ui.round(x + 1, y + 1, w - 2, h - 2, 4, Theme.alpha(hover ? 0xFF202026 : 0xFF16161A, a));
+            int bg = panelBg(th);
+            roundedRect(x, y, w, h, lerp(bg, th.a1(), f));
+            if (f > 0.01f) fill(x + 1, y + h / 2, x + w - 1, y + h - 2, (lerp(bg, th.a2(), f) & 0xFFFFFF) | (int) (0x55 * f) << 24);
+            roundedOutline(x, y, w, h, lerp(th.a1(), 0xFFFFFFFF, f * 0.25f));
+            shadow = f < 0.5f;
+            color = lerp(th.txt(), th.bg0(), f);
         }
-        float tw = Ui.width(Ui.SEMI, label, 14);
-        Ui.text(Ui.SEMI, label, x + (w - tw) / 2, y + (h - Ui.lineH(Ui.SEMI, 14)) / 2, 14, Theme.alpha(primary ? 0xFF111111 : Theme.INK, a));
-        if (enabled) hit(x, y, w, h, run);
-        return w;
+        text(label, x + w / 2 - font().width(label) / 2, y + (h - 8) / 2, color, shadow);
+        if (enabled) hit(x, y, w, h, run, true);
     }
 
-    private static float buttonW(String label, boolean primary) {
-        return Math.max(primary ? 96 : 0, Ui.width(Ui.SEMI, label, 14) + 28);
+    private int sortWidth(String prefix) {
+        int sw = 0;
+        for (String n : sortNames()) sw = Math.max(sw, font().width(prefix + n) + 14);
+        return sw;
     }
 
-    private void drawHead(Theme th, float mx, float my, float p) {
-        float y = py + (HEAD - 36) / 2, x = px + 14;
-        x += button(th, "‹", x, y, true, false, mx, my, p, this::onClose) + 14;
+    // ------------------------------------------------------------------ drawing
+    @Override
+    protected void draw(int mx, int my, float delta) {
+        hits.clear();
+        tip = null;
+        layout();
+        clampScroll();
+        Theme th = Theme.current();
+        if (minecraft.level == null) {
+            Ui.begin();
+            try {
+                TitleBackground.draw(th);
+            } finally {
+                Ui.end();
+            }
+        }
+        fill(0, 0, width, height, 0x66000000);
+        roundedRect(px, py, pw, ph, (panelBg(th) & 0xFFFFFF) | 0xEE000000);
+        roundedOutline(px, py, pw, ph, 0x22FFFFFF);
+        fill(px + 1, listTop - 2, px + pw - 1, listTop - 1, 0x14FFFFFF);
+        fill(px + 1, listBottom + 1, px + pw - 1, listBottom + 2, 0x14FFFFFF);
+        drawHead(th, mx, my);
+        drawRows(th, mx, my);
+        drawBottom(th, mx, my);
+        if (tip != null) drawTip(mx, my);
+    }
+
+    private void drawHead(Theme th, int mx, int my) {
+        int y = tabY;
+        button(th, "<", px + 6, y, 20, true, false, mx, my, this::onClose);
         // the two tabs
+        int x = tabX, acc = th.a1();
         boolean sp = singleplayer();
-        String[] tabs = {"Singleplayer", "Multiplayer"};
-        for (int t = 0; t < 2; t++) {
-            boolean on = (t == 0) == sp;
-            float tw = Ui.width(Ui.SEMI, tabs[t], 16), w = tw + 24;
-            boolean hover = !on && Ui.in(mx, my, x, y, w, 36);
-            Ui.text(Ui.SEMI, tabs[t], x + 12, y + (36 - Ui.lineH(Ui.SEMI, 16)) / 2, 16, Theme.alpha(on || hover ? Theme.INK : Theme.INK_DIM, p));
-            if (on) Ui.rect(x + 12, listTop - 3, tw, 3, Theme.alpha(th.a1(), p));
-            else hit(x, y, w, 36, this::openOther);
-            x += w;
-        }
+        roundedRect(x, y, tabSpW + tabMpW + 4, 20, 0x22FFFFFF);
+        int ax = sp ? x + 2 : x + 2 + tabSpW, aw = sp ? tabSpW : tabMpW;
+        roundedRect(ax, y + 2, aw, 16, 0x33FFFFFF);
+        fill(ax + 4, y + 16, ax + aw - 4, y + 17, acc);
+        boolean hSp = !sp && in(mx, my, x + 2, y, tabSpW, 20), hMp = sp && in(mx, my, x + 2 + tabSpW, y, tabMpW, 20);
+        text("Singleplayer", x + 2 + 9, y + 6, sp ? 0xFFFFFFFF : hSp ? 0xFFE8E8E8 : 0xFF9A9AA3, true);
+        text("Multiplayer", x + 2 + tabSpW + 9, y + 6, !sp ? 0xFFFFFFFF : hMp ? 0xFFE8E8E8 : 0xFF9A9AA3, true);
+        if (sp) hit(x + 2 + tabSpW, y, tabMpW, 20, this::openOther, true);
+        else hit(x + 2, y, tabSpW, 20, this::openOther, true);
         // from the right: new, sort, search
-        float r = px + pw - 14;
-        r -= buttonW(newLabel(), true);
-        button(th, newLabel(), r, y, true, true, mx, my, p, this::onNew);
+        int right = px + pw - 6;
+        String nl = newLabel();
+        int nw = font().width(nl) + 16;
+        button(th, nl, right - nw, y, nw, true, true, mx, my, this::onNew);
+        int tabsEnd = tabX + tabSpW + tabMpW + 8;
+        String prefix = "Sort: ";
+        int sw = sortWidth(prefix);
+        if (right - nw - 4 - sw < tabsEnd) { // small screen: just the sort name, so it doesn't cover the tabs
+            prefix = "";
+            sw = sortWidth(prefix);
+        }
+        int sortX = right - nw - 4 - sw;
         String[] names = sortNames();
-        float sw = 0;
-        for (String n : names) sw = Math.max(sw, buttonW("Sort: " + n, false));
-        String sl = "Sort: " + names[Math.floorMod(sort(), names.length)];
-        r -= 8 + sw;
-        float own = buttonW(sl, false);
-        button(th, sl, r + sw - own, y, true, false, mx, my, p, () -> {
+        button(th, prefix + names[Math.max(0, Math.min(names.length - 1, sort()))], sortX, y, sw, true, false, mx, my, () -> {
             setSort((sort() + 1) % names.length);
             refresh();
         });
-        float sx = x + 14, sr = r + sw - own - 10, w = Math.min(260, sr - sx);
-        if (w < 90) return;
-        sx = sr - w;
-        boolean typing = !search.isEmpty();
-        Ui.round(sx, y, w, 36, 5, Theme.alpha(typing ? th.a1() : 0x26ECEBE6, p));
-        Ui.round(sx + 1, y + 1, w - 2, 34, 4, Theme.alpha(0xFF101014, p));
-        float ty = y + (36 - Ui.lineH(Ui.TEXT, 14)) / 2;
-        if (!typing) {
-            Ui.text(Ui.TEXT, "Type to search", sx + 12, ty, 14, Theme.alpha(Theme.INK_DIM, p));
+        // the search box
+        int searchRight = sortX - 4, searchW = Math.max(60, Math.min(170, searchRight - tabsEnd));
+        if (searchW < 60 || searchRight - searchW < tabsEnd - 2) return;
+        int bx = searchRight - searchW, fx = bx + 6, fw = searchW - 10;
+        roundedRect(bx, y, searchW, 20, 0x22FFFFFF);
+        if (searchFocus) roundedOutline(bx, y, searchW, 20, (acc & 0xFFFFFF) | 0x99000000);
+        if (search.isEmpty() && !searchFocus) {
+            text(singleplayer() ? "Search worlds" : "Search servers", fx, y + 6, 0xFF7A7A84, false);
         } else {
             String s = search;
-            while (s.length() > 1 && Ui.nameW(Ui.TEXT, s, 14) > w - 28) s = s.substring(s.offsetByCodePoints(0, 1)); // keep the end in view
-            float tw = Ui.name(Ui.TEXT, s, sx + 12, ty, 14, Theme.alpha(Theme.INK, p));
-            if (System.currentTimeMillis() / 500 % 2 == 0) Ui.rect(sx + 13 + tw, ty + 1, 1, Ui.lineH(Ui.TEXT, 14) - 2, Theme.alpha(Theme.INK, p));
+            while (!s.isEmpty() && font().width(s) > fw - 6) s = s.substring(s.offsetByCodePoints(0, 1)); // keep the end in view
+            text(s, fx, y + 6, 0xFFE0E0E0, true);
+            if (searchFocus && (System.currentTimeMillis() - cursorAt) / 300 % 2 == 0) text("_", fx + font().width(s), y + 6, 0xFFE0E0E0, true);
         }
+        hit(bx, y, searchW, 20, () -> {
+            searchFocus = true;
+            cursorAt = System.currentTimeMillis();
+        }, false);
     }
 
-    private void drawRows(Theme th, float mx, float my, float p) {
+    private void drawRows(Theme th, int mx, int my) {
+        int acc = th.a1();
         if (shown.isEmpty()) {
             String t = count() == 0 ? emptyText() : "Nothing matches \"" + search.trim() + "\"";
-            float w = Ui.nameW(Ui.TEXT, t, 15);
-            Ui.name(Ui.TEXT, t, px + (pw - w) / 2, listTop + listH / 2 - 10, 15, Theme.alpha(Theme.INK_DIM, p));
+            text(t, px + pw / 2 - font().width(t) / 2, (listTop + listBottom) / 2 - 4, 0xFF9A9AA3, true);
             return;
         }
-        scroll += (scrollTarget - scroll) * 0.35f;
-        if (Math.abs(scrollTarget - scroll) < 0.4f) scroll = scrollTarget;
-        float x = px + 8, w = pw - 24, bottom = listTop + listH;
-        Ui.clip(px, listTop, pw, listH);
-        for (int pos = Math.max(0, (int) (scroll / ROW)); pos < shown.size(); pos++) {
-            float y = listTop + pos * ROW - scroll;
-            if (y >= bottom) break;
-            int i = shown.get(pos);
-            float top = Math.max(y, listTop), end = Math.min(y + ROW - 1, bottom);
-            boolean on = i == selected, hover = Ui.in(mx, my, x, top, w, end - top);
+        int rows = visibleRows(), y = listTop + 1;
+        for (int r = 0; r < rows && first + r < shown.size(); r++, y += ROW_H) {
+            int i = shown.get(first + r);
+            boolean on = i == selected, hov = in(mx, my, rowX, y, rowW, ROW_H - 1);
             if (on) {
-                Ui.rect(x, y + 1, w, ROW - 2, Theme.alpha((th.a1() & 0xFFFFFF) | 0x24000000, p));
-                Ui.rect(x, y + 1, 3, ROW - 2, Theme.alpha(th.a1(), p));
-            } else if (hover) Ui.rect(x, y + 1, w, ROW - 2, Theme.alpha(0x0DFFFFFF, p));
-            drawIcon(i, x + 14, y + (ROW - ICON) / 2, ICON, p);
+                fill(rowX, y, rowX + rowW, y + ROW_H - 1, (acc & 0xFFFFFF) | 0x24000000);
+                fill(rowX, y, rowX + 2, y + ROW_H - 1, acc);
+            } else if (hov) {
+                fill(rowX, y, rowX + rowW, y + ROW_H - 1, 0x10FFFFFF);
+            }
+            icon(i, rowX + 6, y + 2, ICON + 1);
             // right side, from the right edge in: [icon] [right text] [tag]
-            float rx = x + w - 14;
-            if (rightIconW() > 0) {
-                rx -= rightIconW();
-                drawRightIcon(i, rx, y + ROW / 2, p);
-                rx -= 12;
+            int rx = rowX + rowW - 6, riw = rightIconW();
+            if (riw > 0) {
+                rx -= riw;
+                drawRightIcon(i, rx, y + 8);
+                rx -= 6;
             }
             String rt = right(i);
-            if (!rt.isEmpty()) {
-                rx -= Ui.width(Ui.TEXT, rt, 13);
-                Ui.text(Ui.TEXT, rt, rx, y + (ROW - Ui.lineH(Ui.TEXT, 13)) / 2, 13, Theme.alpha(Theme.INK_DIM, p));
-                rx -= 14;
+            if (rt != null && !rt.isEmpty()) {
+                rx -= font().width(rt);
+                text(rt, rx, y + 9, 0xFF9A9AA3, false);
+                rx -= 8;
             }
             String tg = tag(i);
             if (tg != null && !tg.isEmpty()) {
-                tg = trim(Ui.SEMI, tg, 12, 220);
-                float tw = Ui.nameW(Ui.SEMI, tg, 12) + 16;
-                rx -= tw;
-                int c = tagColor(i);
-                Ui.round(rx, y + (ROW - 22) / 2, tw, 22, 4, Theme.alpha((c & 0xFFFFFF) | 0x26000000, p));
-                Ui.name(Ui.SEMI, tg, rx + 8, y + (ROW - Ui.lineH(Ui.SEMI, 12)) / 2, 12, Theme.alpha(c, p));
-                rx -= 14;
+                int w = font().width(tg) + 8, tc = tagColor(i);
+                rx -= w;
+                roundedRect(rx, y + 6, w, 13, (tc & 0xFFFFFF) | 0x26000000);
+                text(tg, rx + 4, y + 9, tc, false);
+                rx -= 8;
             }
-            if (hover && mx >= rx) tip = rowTip(i);
-            float tx = x + 14 + ICON + 14, room = Math.max(40, rx - tx);
-            Ui.name(Ui.SEMI, trim(Ui.SEMI, name(i), 16, room), tx, y + 9, 16, Theme.alpha(Theme.INK, p));
-            Ui.name(Ui.TEXT, trim(Ui.TEXT, details(i), 13, room), tx, y + 31, 13, Theme.alpha(Theme.INK_DIM, p));
+            if (hov && mx >= rx) {
+                String tt = rowTip(i);
+                if (tt != null && !tt.isEmpty()) tip = tt;
+            }
+            int tx = rowX + 6 + ICON + 8, room = Math.max(20, rx - tx);
+            text(font().plainSubstrByWidth(name(i), room), tx, y + 4, 0xFFFFFFFF, true);
+            text(trim(details(i), room), tx, y + 14, 0xFF8A8A94, false);
         }
-        Ui.unclip();
-        float all = shown.size() * ROW;
-        if (all > listH) {
-            float bx = px + pw - 11, h = listH - 8, bh = Math.max(30, h * listH / all);
-            float by = listTop + 4 + (h - bh) * (scroll / (all - listH));
-            Ui.round(bx, listTop + 4, 5, h, 2.5f, Theme.alpha(0x18FFFFFF, p));
-            Ui.round(bx, by, 5, bh, 2.5f, Theme.alpha(dragBar ? th.a1() : 0x66FFFFFF, p));
+        // scroll bar
+        if (shown.size() > rows) {
+            int bx = px + pw - 8, top = listTop + 2, h = listBottom - listTop - 4;
+            int thH = Math.max(16, h * rows / shown.size());
+            int ty = top + (h - thH) * first / Math.max(1, shown.size() - rows);
+            fill(bx, top, bx + 3, top + h, 0x18FFFFFF);
+            fill(bx, ty, bx + 3, ty + thH, dragBar ? acc : 0x66FFFFFF);
         }
     }
 
-    private void drawFoot(Theme th, float mx, float my, float p) {
-        float top = listTop + listH, y = top + (FOOT - 36) / 2, r = px + pw - 14;
+    private void drawBottom(Theme th, int mx, int my) {
+        int right = px + pw - 6, by = py + ph - 28, left = Integer.MAX_VALUE;
         List<Action> acts = actions(selected);
+        int bx = right;
         for (int k = acts.size() - 1; k >= 0; k--) {
             Action a = acts.get(k);
-            r -= buttonW(a.label, a.primary);
-            button(th, a.label, r, y, a.enabled, a.primary, mx, my, p, a.run);
-            r -= 8;
+            int w = Math.max(a.primary() ? 64 : 44, font().width(a.label()) + 16);
+            bx -= w;
+            button(th, a.label(), bx, by, w, a.enabled(), a.primary(), mx, my, a.run());
+            left = Math.min(left, bx);
+            bx -= 4;
         }
-        float x = px + 18;
+        int y = py + ph - 30, x = px + 10;
+        int room = Math.max(20, left - 10 - (x + ICON + 8));
         if (selected < 0) {
-            if (!shown.isEmpty()) Ui.text(Ui.TEXT, singleplayer() ? "Pick a world" : "Pick a server", x, top + (FOOT - Ui.lineH(Ui.TEXT, 14)) / 2, 14, Theme.alpha(Theme.INK_DIM, p));
+            if (!shown.isEmpty()) text(singleplayer() ? "Pick a world" : "Pick a server", x, y + 9, 0xFF7A7A84, false);
             return;
         }
-        drawIcon(selected, x, top + (FOOT - 48) / 2, 48, p);
-        float room = Math.max(40, r - 10 - (x + 62));
-        Ui.name(Ui.SEMI, trim(Ui.SEMI, name(selected), 17, room), x + 62, top + 17, 17, Theme.alpha(Theme.INK, p));
-        Ui.name(Ui.TEXT, trim(Ui.TEXT, selectedInfo(selected), 13, room), x + 62, top + 42, 13, Theme.alpha(Theme.INK_DIM, p));
+        icon(selected, x, y + 2, ICON + 4);
+        text(font().plainSubstrByWidth(name(selected), room), x + ICON + 10, y + 4, 0xFFFFFFFF, true);
+        text(trim(selectedInfo(selected), room), x + ICON + 10, y + 15, 0xFF8A8A94, false);
     }
 
-    /** The small link under the panel. */
-    private void drawUnder(float mx, float my, float p) {
-        String t = "Minecraft's own list";
-        float s = 11, w = Ui.width(Ui.MONO, t.toUpperCase(Locale.ROOT), s, .06f), h = Ui.lineH(Ui.MONO, s) + 6;
-        float x = px + pw - w - 4, y = py + ph + 5;
-        boolean hover = Ui.in(mx, my, x, y, w, h);
-        Ui.mono(t, x, y + 3, s, Theme.alpha(hover ? Theme.INK : Theme.INK_DIM, p), .06f);
-        hit(x, y, w, h, this::openOriginal);
-        if (hover) tip = "Opens the normal Minecraft screen.\nUse it for buttons that other mods add there.";
-    }
-
-    private void drawTip(float mx, float my) {
+    /** Minecraft's own tooltip look (the browser draws its usual hovering text). */
+    private void drawTip(int mx, int my) {
         String[] lines = tip.split("\n");
-        float w = 0, lh = Ui.lineH(Ui.TEXT, 13) + 2;
-        for (String l : lines) w = Math.max(w, Ui.nameW(Ui.TEXT, l, 13));
-        w += 20;
-        float h = lines.length * lh + 14;
-        float x = Math.max(4, Math.min(Ui.vw - w - 4, mx + 14)), y = Math.max(4, Math.min(Ui.vh - h - 4, my + 14));
-        Ui.round(x, y, w, h, 5, 0x40ECEBE6);
-        Ui.round(x + 1, y + 1, w - 2, h - 2, 4, 0xFA0C0C0F);
-        for (int i = 0; i < lines.length; i++) Ui.name(Ui.TEXT, lines[i], x + 10, y + 7 + i * lh, 13, Theme.INK);
-    }
-
-    /** Cuts text to a width, with "..." when it doesn't fit (remembered, so it's only worked out once). */
-    protected String trim(String face, String s, float size, float room) {
-        if (Ui.nameW(face, s, size) <= room) return s;
-        String key = face + size + "|" + Math.round(room) + "|" + Ui.k + "|" + s;
-        String c = cut.get(key);
-        if (c != null) return c;
-        int lo = 0, hi = s.length();
-        while (lo < hi) {
-            int mid = (lo + hi + 1) / 2;
-            if (Ui.nameW(face, s.substring(0, mid) + "...", size) <= room) lo = mid;
-            else hi = mid - 1;
-        }
-        if (lo > 0 && (Character.isHighSurrogate(s.charAt(lo - 1)) || s.charAt(lo - 1) == '§')) lo--;
-        if (cut.size() > 600) cut.clear();
-        c = s.substring(0, lo) + "...";
-        cut.put(key, c);
-        return c;
+        int w = 0;
+        for (String l : lines) w = Math.max(w, font().width(l));
+        int h = 8 + (lines.length > 1 ? 2 + (lines.length - 1) * 10 : 0);
+        int x = mx + 12, y = my - 12;
+        if (x + w + 4 > width) x -= 28 + w;
+        if (y + h + 6 > height) y = height - h - 6;
+        y = Math.max(4, y);
+        int bg = 0xF0100010, b1 = 0x505000FF, b2 = 0x5028007F;
+        fill(x - 3, y - 4, x + w + 3, y - 3, bg);
+        fill(x - 3, y + h + 3, x + w + 3, y + h + 4, bg);
+        fill(x - 3, y - 3, x + w + 3, y + h + 3, bg);
+        fill(x - 4, y - 3, x - 3, y + h + 3, bg);
+        fill(x + w + 3, y - 3, x + w + 4, y + h + 3, bg);
+        Gfx.gradient(x - 3, y - 2, x - 2, y + h + 2, b1, b2);
+        Gfx.gradient(x + w + 2, y - 2, x + w + 3, y + h + 2, b1, b2);
+        fill(x - 3, y - 3, x + w + 3, y - 2, b1);
+        fill(x - 3, y + h + 2, x + w + 3, y + h + 3, b2);
+        for (int i = 0; i < lines.length; i++) text(lines[i], x, y + (i == 0 ? 0 : 2 + i * 10), 0xFFFFFFFF, true);
     }
 
     // ------------------------------------------------------------------ input
     @Override
     public boolean mouseClicked(MouseButtonEvent e, boolean doubleClick) {
-        if (e.button() != com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) return true;
-        float mx = Ui.mx(e.x()), my = Ui.my(e.y());
+        if (e.button() != InputConstants.MOUSE_BUTTON_LEFT) return true;
+        int mx = (int) Math.floor(e.x()), my = (int) Math.floor(e.y());
+        searchFocus = false; // like a text box: a click anywhere else leaves it
         for (int i = hits.size() - 1; i >= 0; i--) {
-            float[] r = (float[]) hits.get(i)[0];
-            if (Ui.in(mx, my, r[0], r[1], r[2], r[3])) {
-                click();
+            int[] r = (int[]) hits.get(i)[0];
+            if (in(mx, my, r[0], r[1], r[2], r[3])) {
+                if ((Boolean) hits.get(i)[2]) click();
                 ((Runnable) hits.get(i)[1]).run();
                 return true;
             }
         }
-        if (!Ui.in(mx, my, px, listTop, pw, listH)) return true;
-        if (mx >= px + pw - 16) {
-            if (shown.size() * ROW > listH) {
-                dragBar = true;
-                dragTo(my);
-            }
+        // scroll bar
+        if (shown.size() > visibleRows() && in(mx, my, px + pw - 11, listTop, 9, listBottom - listTop)) {
+            dragBar = true;
+            dragTo(my);
             return true;
         }
-        int pos = (int) ((my - listTop + scroll) / ROW);
-        if (pos >= 0 && pos < shown.size()) {
-            int i = shown.get(pos);
-            boolean same = i == selected;
-            select(i);
-            if (doubleClick && same) onPrimary(i);
+        // rows
+        if (in(mx, my, rowX, listTop, rowW, listBottom - listTop)) {
+            int r = (my - listTop - 1) / ROW_H, pos = first + r;
+            if (r >= 0 && r < visibleRows() && pos < shown.size()) {
+                int i = shown.get(pos);
+                long now = System.currentTimeMillis();
+                boolean dbl = i == lastClickItem && now - lastClickAt < 300L;
+                lastClickItem = i;
+                lastClickAt = now;
+                select(i);
+                if (dbl) onPrimary(i);
+            }
         }
         return true;
     }
 
-    private void dragTo(float my) {
-        float all = shown.size() * ROW - listH;
-        scroll = scrollTarget = Math.max(0, Math.min(all, (my - listTop) / listH * all));
+    private void dragTo(int my) {
+        int max = Math.max(0, shown.size() - visibleRows());
+        float t = (my - listTop) / (float) Math.max(1, listBottom - listTop);
+        first = Math.round(t * max);
+        clampScroll();
     }
 
     @Override
     public boolean mouseDragged(MouseButtonEvent e, double dx, double dy) {
-        if (dragBar) dragTo(Ui.my(e.y()));
+        if (dragBar) dragTo((int) Math.floor(e.y()));
         return true;
     }
 
@@ -442,8 +547,10 @@ public abstract class TCListScreen extends TCScreen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double h, double v) {
-        scrollTarget -= (float) v * ROW * 1.5f;
-        clampScroll();
+        if (v != 0) {
+            first += v > 0 ? -2 : 2;
+            clampScroll();
+        }
         return true;
     }
 
@@ -451,7 +558,7 @@ public abstract class TCListScreen extends TCScreen {
     public boolean keyPressed(KeyEvent e) {
         int key = e.key();
         if (key == InputConstants.KEY_ESCAPE) {
-            if (!search.isEmpty()) typed("");
+            if (searchFocus && !search.isEmpty()) typed("");
             else onClose();
             return true;
         }
@@ -467,11 +574,12 @@ public abstract class TCListScreen extends TCScreen {
             if (selected >= 0 && shown.contains(selected)) onPrimary(selected);
             return true;
         }
-        if (key == InputConstants.KEY_BACKSPACE) {
+        if (searchFocus && key == InputConstants.KEY_BACKSPACE) {
             if (!search.isEmpty()) typed(search.substring(0, search.offsetByCodePoints(search.length(), -1)));
             return true;
         }
         if (e.isPaste()) {
+            searchFocus = true;
             StringBuilder sb = new StringBuilder(search);
             for (char c : minecraft.keyboardHandler.getClipboard().toCharArray())
                 if (c >= ' ' && c != 127 && c != '§' && sb.length() < 48) sb.append(c);
@@ -483,10 +591,18 @@ public abstract class TCListScreen extends TCScreen {
 
     @Override
     public boolean charTyped(CharacterEvent e) {
-        if (!e.isAllowedChatCharacter() || search.length() >= 48) return false;
+        if (!e.isAllowedChatCharacter()) return false;
         String s = e.codepointAsString();
-        if (search.isEmpty() && (s.equals("/") || s.isBlank())) return true; // "/" just starts a search
-        typed(search + s);
+        if (!searchFocus) {
+            if (s.equals("/")) { // "/" just starts a search
+                searchFocus = true;
+                cursorAt = System.currentTimeMillis();
+                return true;
+            }
+            if (s.isBlank()) return false;
+            searchFocus = true; // start typing to search
+        }
+        if (search.length() < 48) typed(search + s);
         return true;
     }
 }
