@@ -1964,7 +1964,10 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           <!-- interface -->
           <div class="tc-panel" data-panel="interface" data-group="misc">
             <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>ViaVersion</b><i>Show modern 1.13+ blocks, items &amp; entities sent by servers</i></div><div class="tc-sw on" data-mod="via"><i></i></div></div>
+              <div class="tc-row"><div class="tc-lab"><b>ViaVersion</b><i>Show modern 1.13+ blocks, items &amp; entities sent by servers</i></div><button class="tc-gear" data-gear="viacfg" aria-label="Settings">⚙</button><div class="tc-sw on" data-mod="via"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="viacfg">
+                <div class="tc-cfg-row"><span>ViaAnimations: newer mobs move with their real modern animations</span><div class="tc-sw on" data-mod="viaanim" style="margin-left:auto;"><i></i></div></div>
+              </div>
             </div>
             <div class="tc-mod">
               <div class="tc-row"><div class="tc-lab"><b>Password Hider</b><i>Hide your password when typing /login, /register, etc.</i></div><div class="tc-sw" data-mod="pwHide"><i></i></div></div>
@@ -2126,7 +2129,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       armorStatus:false, potionEffects:false, heldItem:false, fpsGraph:false, perfMonitor:false, sprintStatus:false, sneakStatus:false,
       // hitboxes — visual-only, uses vanilla's own F3+B renderer (see TreasureMods.java)
       hitboxes:false, hitboxPlayers:true, hitboxMobs:true, hitboxAnimals:true, hitboxOther:false,
-      depix:false, depixQ:'4', noParticles:false, noHurtCam:false, tntTimer:false, celeritas:true, via:true, entcull:true, pcull:true, vanillafix:true, ebe:true, lithium:true, ifast:true, dynfps:true, memsaver:true, pcore:true, c2me:true, dynfov:false, dynResOn:false, bfmath:true, cextra:true, ceAnim:true, ceAnimWater:true, ceAnimLava:true, ceAnimFire:true, ceAnimPortal:true, ceAnimBlock:true, ceRainSplash:true, ceBreakFx:true, ceHitFx:true, ceSky:true, ceStars:true, ceSunMoon:true, ceWeather:true, ceFrames:true, ceStands:true, cePaintings:true, ceBeacon:true, ceEnchBook:true, cePiston:true, ceToasts:true, leafCull:'solid', entDist:0, oldAnim:false, oaBlock:true, oaNoDip:true, oaUseSwing:true, oaArmor:true, oaHitSwing:true, tAnim:false, taStyle:'treasure', taSpeed:100, taPunch:true, taDraw:true, taSway:true, taBlockHit:true, taParticles:'treasure', taTotemFx:true, taHitFx:true, taEat:true, taThrow:true, perfpack:true, clearWater:true, satDisplay:false, clearLiquids:false, hitColorOn:false, hitColor:'red', hitAlpha:30, chAddons:false, chTarget:true, chMobs:false, chElytra:true, chRocket:true, chHit:true, chHitMelee:false, chShieldBreak:false, chShieldUp:false, tierTagger:false, ttMode:'highest', autoGG:false, agMsg:'gg', agDelay:1000, agGlhf:false,
+      depix:false, depixQ:'4', noParticles:false, noHurtCam:false, tntTimer:false, celeritas:true, via:true, viaanim:true, entcull:true, pcull:true, vanillafix:true, ebe:true, lithium:true, ifast:true, dynfps:true, memsaver:true, pcore:true, c2me:true, dynfov:false, dynResOn:false, bfmath:true, cextra:true, ceAnim:true, ceAnimWater:true, ceAnimLava:true, ceAnimFire:true, ceAnimPortal:true, ceAnimBlock:true, ceRainSplash:true, ceBreakFx:true, ceHitFx:true, ceSky:true, ceStars:true, ceSunMoon:true, ceWeather:true, ceFrames:true, ceStands:true, cePaintings:true, ceBeacon:true, ceEnchBook:true, cePiston:true, ceToasts:true, leafCull:'solid', entDist:0, oldAnim:false, oaBlock:true, oaNoDip:true, oaUseSwing:true, oaArmor:true, oaHitSwing:true, tAnim:false, taStyle:'treasure', taSpeed:100, taPunch:true, taDraw:true, taSway:true, taBlockHit:true, taParticles:'treasure', taTotemFx:true, taHitFx:true, taEat:true, taThrow:true, perfpack:true, clearWater:true, satDisplay:false, clearLiquids:false, hitColorOn:false, hitColor:'red', hitAlpha:30, chAddons:false, chTarget:true, chMobs:false, chElytra:true, chRocket:true, chHit:true, chHitMelee:false, chShieldBreak:false, chShieldUp:false, tierTagger:false, ttMode:'highest', autoGG:false, agMsg:'gg', agDelay:1000, agGlhf:false,
       pauseUnfocused:false,
       reachDisp:false, reachStyle:'box', combo:false, itemCount:false, icArrow:true, icPearl:true, icGapple:true, icTotem:true, icPotion:true, icBlocks:false, icHideZero:true,
       sbOn:false, sbNoNums:true, sbScale:100, sbBg:'normal', boOn:false, boColor:'black', boWidth:2, boAlpha:40, boFill:false,
@@ -2256,6 +2259,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           'depixQ=' + (state.depixQ || 4),
           'tntTimer=' + (state.tntTimer ? 1 : 0),
           'via=' + (state.via === false ? 0 : 1),
+          'viaanim=' + (state.viaanim === false ? 0 : 1),
           'celeritas=' + (state.celeritas === false ? 0 : 1),
           'entcull=' + (state.entcull === false ? 0 : 1),
           'vanillafix=' + (state.vanillafix === false ? 0 : 1),
@@ -2541,7 +2545,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
               if (!(n >= 0 && n <= 256)) return;
               state.entDist = n; changed = true; return;
             }
-            if (['celeritas','via','entcull','pcull','vanillafix','ebe','lithium','ifast','dynfps','memsaver','cextra','bfmath','dynResOn','pcore','c2me','perfpack','ceAnim','ceAnimWater','ceAnimLava','ceAnimFire','ceAnimPortal','ceAnimBlock','ceRainSplash','ceBreakFx','ceHitFx','ceSky','ceStars','ceSunMoon','ceWeather','ceFrames','ceStands','cePaintings','ceBeacon','ceEnchBook','cePiston','ceToasts'].indexOf(kv[0]) < 0) return;
+            if (['celeritas','via','viaanim','entcull','pcull','vanillafix','ebe','lithium','ifast','dynfps','memsaver','cextra','bfmath','dynResOn','pcore','c2me','perfpack','ceAnim','ceAnimWater','ceAnimLava','ceAnimFire','ceAnimPortal','ceAnimBlock','ceRainSplash','ceBreakFx','ceHitFx','ceSky','ceStars','ceSunMoon','ceWeather','ceFrames','ceStands','cePaintings','ceBeacon','ceEnchBook','cePiston','ceToasts'].indexOf(kv[0]) < 0) return;
             state[kv[0]] = kv[1] === '1';
             var sw = $('.tc-sw[data-mod="' + kv[0] + '"]'); if (sw) sw.classList.toggle('on', state[kv[0]]);
             changed = true;

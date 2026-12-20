@@ -2799,6 +2799,8 @@ public abstract class Entity implements ICommandSender {
 
 	/** Treasure Client: modern mob type for ViaBackwards stand-ins (see TCViaMobs), 0 = none. */
 	public byte tcViaMob;
+	/** Treasure Client: ViaAnimations state for that mob (see TCViaAnimations), null until needed. */
+	public Object tcViaAnim;
 
 	public void notifyDataManagerChange(DataParameter<?> key) {
 		// keys from the server are new objects, so compare the slot number, not the object

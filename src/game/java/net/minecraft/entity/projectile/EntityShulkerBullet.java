@@ -276,7 +276,7 @@ public class EntityShulkerBullet extends Entity {
 			this.setPosition(this.posX + this.motionX, this.posY + this.motionY, this.posZ + this.motionZ);
 			ProjectileHelper.rotateTowardsMovement(this, 0.5F);
 
-			if (this.world.isRemote) {
+			if (this.world.isRemote && !net.minecraft.client.renderer.entity.TCViaMobs.isWindCharge(this)) {
 				this.world.spawnParticle(EnumParticleTypes.END_ROD, this.posX - this.motionX,
 						this.posY - this.motionY + 0.15D, this.posZ - this.motionZ, 0.0D, 0.0D, 0.0D);
 			} else if (this.target != null && !this.target.isDead) {

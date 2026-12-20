@@ -86,6 +86,7 @@ public class EntityBlaze extends EntityMob {
 	}
 
 	public int getBrightnessForRender() {
+		if (net.minecraft.client.renderer.entity.TCViaMobs.isBreeze(this)) return super.getBrightnessForRender(); // a breeze isn't lit up
 		return 15728880;
 	}
 
@@ -93,6 +94,7 @@ public class EntityBlaze extends EntityMob {
 	 * Gets how bright this entity is.
 	 */
 	public float getBrightness() {
+		if (net.minecraft.client.renderer.entity.TCViaMobs.isBreeze(this)) return super.getBrightness();
 		return 1.0F;
 	}
 
@@ -106,7 +108,10 @@ public class EntityBlaze extends EntityMob {
 			this.motionY *= 0.6D;
 		}
 
-		if (this.world.isRemote) {
+		if (this.world.isRemote && net.minecraft.client.renderer.entity.TCViaMobs.isBreeze(this)) {
+			// Treasure Client: a breeze behind a blaze stand-in: no blaze smoke or fire sound, but its own moves and dust
+			if (net.minecraft.client.renderer.entity.TCViaAnimations.on()) net.minecraft.client.renderer.entity.TCViaAnimations.tickBreeze(this);
+		} else if (this.world.isRemote) {
 			if (this.rand.nextInt(24) == 0 && !this.isSilent()) {
 				this.world.playSound(this.posX + 0.5D, this.posY + 0.5D, this.posZ + 0.5D,
 						SoundEvents.ENTITY_BLAZE_BURN, this.getSoundCategory(), 1.0F + this.rand.nextFloat(),
