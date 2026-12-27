@@ -4,8 +4,8 @@ Performance (32):
   async-pack-scan                  26.3.0                                   beta
   asynclogger                      2.2.3+26.1.2-fabric                      release
   badoptimizations                 3.0.2                                    release
-  better-block-entities            1.5.0+mc26.3                             release
-  c2me-fabric                      0.4.2-alpha.0.126+26.3                   alpha
+  better-block-entities            1.5.1+mc26.3                             release
+  c2me-fabric                      0.4.2-alpha.0.134+26.3                   alpha
   clumps                           26.3.2                                   release
   dynamic-fps                      3.11.11                                  release
   entityculling                    1.12.3                                   release
@@ -19,7 +19,7 @@ Performance (32):
   ksyxis                           1.4.6                                    release
   language-reload                  1.7.8+26.3                               release
   lithium                          mc26.3-0.26.6-fabric                     release
-  modernfix-mvus                   5.27.21-build.2                          release
+  modernfix-mvus                   5.29.1-build.2+mc26.3                    release
   moreculling                      1.9.2                                    release
   packet-fixer                     3.3.6                                    release
   particle-core                    0.3.3+fix1+26.2                          release

@@ -25,6 +25,11 @@ public final class Gfx {
         g.fill(x0, y0, x1, y1, argb);
     }
 
+    /** Inverts what's behind (like Minecraft's crosshair): white on dark, dark on light. */
+    public static void fillInvert(int x0, int y0, int x1, int y1) {
+        g.fill(RenderPipelines.GUI_INVERT, x0, y0, x1, y1, 0xFFFFFFFF);
+    }
+
     public static void gradient(int x0, int y0, int x1, int y1, int top, int bottom) {
         g.fillGradient(x0, y0, x1, y1, top, bottom);
     }

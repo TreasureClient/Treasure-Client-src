@@ -19,7 +19,7 @@ Performance (32):
   ksyxis                           1.4.6                                    release
   language-reload                  1.7.8+26.1.2                             release
   lithium                          mc26.1.2-0.24.7-fabric                   release
-  modernfix-mvus                   5.27.21-build.1                          release
+  modernfix-mvus                   5.29.1-build.2+mc26.1.2                  release
   moreculling                      1.7.4                                    release
   packet-fixer                     3.3.5                                    release
   particle-core                    0.3.2+26.1                               release

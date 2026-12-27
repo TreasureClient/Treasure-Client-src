@@ -17,9 +17,12 @@ import java.util.List;
 public final class Mods {
     public static final List<String> TABS = List.of("all", "hud", "render", "perf", "misc");
     public static final List<String> TAB_NAMES = List.of("All", "HUD", "Render", "Performance", "Misc");
-    /** The Visuals view's tabs (1.7), the same as the browser client's. */
-    public static final List<String> VIS_TABS = List.of("vis-all", "vis-anim", "vis-world");
-    public static final List<String> VIS_TAB_NAMES = List.of("All", "Animations & Looks", "World");
+    /**
+     * The Visuals view's tabs (1.7), the same as the browser client's: how things move (Animations), how fights
+     * look (Combat), how the world looks (World) and what's drawn on your screen (Screen).
+     */
+    public static final List<String> VIS_TABS = List.of("vis-all", "vis-anim", "vis-combat", "vis-world", "vis-screen");
+    public static final List<String> VIS_TAB_NAMES = List.of("All", "Animations", "Combat", "World", "Screen");
 
     public static final List<ModDef> ALL = new ArrayList<>();
 
@@ -99,7 +102,7 @@ public final class Mods {
             choice("clockFmt", "Format", "24", "24", "24-hour", "12", "12-hour"),
             new Toggle("clockSecs", "Show seconds", false));
         add("cooldowns", "Cooldowns", "Time left on ender pearls, chorus fruit, wind charges, shields and other items you can't use yet", "hud");
-        add("crosshair", "Custom Crosshair", "Your own crosshair: shape, size, gap and colour", "hud",
+        add("crosshair", "Custom Crosshair", "Your own crosshair: shape, size, gap and colour", "vis-screen",
             choice("crosshairStyle", "Style", "cross", "cross", "Cross", "dot", "Dot", "tshape", "T-Shape"),
             new Slider("crosshairSize", "Size", 12, 40, 1, 22, ""),
             new Slider("crosshairThickness", "Thickness", 1, 5, 1, 2, ""),
@@ -107,16 +110,16 @@ public final class Mods {
             colors("crosshairColor", "Colour", "theme", "theme", 0xFFD76B, "white", 0xFFFFFF, "red", 0xFF4A4A,
                 "green", 0x5BEA6B, "cyan", 0x45E3E3, "black", 0x111111),
             new Slider("crosshairOpacity", "Opacity", 20, 100, 5, 100, "%"));
-        add("chAddons", "Crosshair Addons", "Small icons around the crosshair: target in reach, elytra, rocket boost, hit marker, shields", "hud",
+        add("chAddons", "Crosshair Addons", "Small icons around the crosshair: target in reach, elytra, rocket boost, hit marker, shields", "vis-combat",
             new Toggle("chTarget", "Brackets when a player is in reach", true),
             new Toggle("chMobs", "Hostile mobs too", false),
             new Toggle("chElytra", "Elytra icon while wearing one", true),
             new Toggle("chRocket", "Rocket boost time left", true),
             new Toggle("chHit", "Hit marker when your arrow hits a player", true),
             new Toggle("chHitMelee", "Hit marker on melee hits too", false),
-            new Toggle("chShieldBreak", "Shield break when you stun a shield", true),
-            new Toggle("chShieldUp", "Shield icon when your target is blocking", true));
-        add("satDisplay", "Saturation Display", "Gold outlines on the food bar show hidden saturation", "hud");
+            new Toggle("chShieldBreak", "Shield break when you stun a shield", false),
+            new Toggle("chShieldUp", "Shield icon when your target is blocking", false));
+        add("satDisplay", "Saturation Display", "A see-through gold layer on the food bar shows hidden saturation", "vis-screen");
         add("sbOn", "Scoreboard", "Hide the red numbers, change the size and background of the sidebar", "hud",
             new Toggle("sbNoNums", "Hide the red numbers", true),
             new Slider("sbScale", "Size", 50, 150, 5, 100, "%"),
@@ -126,7 +129,7 @@ public final class Mods {
         add("fullbright", "Fullbright", "Max brightness — see in caves & at night", "render");
         add("noHurtCam", "No Hurt Cam", "Stop the camera tilting when you take damage", "render");
         add("hitboxes", "Hitboxes", "Visual-only entity bounding boxes — no reach or aim assist", "render");
-        add("lowFire", "Low Fire", "Shorter fire overlay so it blocks less of your view", "render",
+        add("lowFire", "Low Fire", "Shorter fire overlay so it blocks less of your view", "vis-screen",
             new Slider("lowFireH", "Height", 0, 100, 5, 40, "%"));
         add("zoom", "Zoom", "Hold a key to zoom in", "render",
             new Slider("zoomLevel", "Strength", 10, 80, 5, 30, ""),
@@ -136,20 +139,20 @@ public final class Mods {
                 "yellow", 0xFFE066, "green", 0x5BEA6B, "cyan", 0x45E3E3, "blue", 0x4A8CFF, "purple", 0x9A6BFF, "pink", 0xFF6FA8),
             new Slider("boWidth", "Thickness", 1, 6, 1, 2, ""),
             new Slider("boAlpha", "Opacity", 10, 100, 5, 40, "%"));
-        add("hitColorOn", "Hit Color", "Change the red flash when players and mobs get hurt", "vis-anim",
+        add("hitColorOn", "Hit Color", "Change the red flash when players and mobs get hurt", "vis-combat",
             colors("hitColor", "Colour", "red", "red", 0xFF0000, "orange", 0xFF8A00, "yellow", 0xFFE000, "green", 0x30E030,
                 "cyan", 0x00E0E0, "blue", 0x3070FF, "purple", 0xA040FF, "pink", 0xFF50B0, "white", 0xFFFFFF),
-            new Slider("hitAlpha", "Strength", 10, 80, 5, 50, "%"));
-        add("clearLiquids", "Clear Liquids", "See clearly when you are inside water or lava", "render");
+            new Slider("hitAlpha", "Strength", 10, 80, 5, 30, "%"));
+        add("clearLiquids", "Clear Liquids", "See clearly when you are inside water or lava", "vis-world");
         ALL.add(new ModDef("dynfov", "Dynamic FOV", "Zoom the view when sprinting, flying, with Speed or drawing a bow (turn off to keep it still)",
             "render", "dynfov", true, List.of()));
         add("tntTimer", "TNT Timer", "Show the fuse countdown above lit TNT", "render");
-        add("timeChanger", "Time & Weather", "Pick the time of day and the weather you see (only on your screen; the server doesn't change)", "render",
+        add("timeChanger", "Time & Weather", "Pick the time of day and the weather you see (only on your screen; the server doesn't change)", "vis-world",
             choice("tcTime", "Time", "server", "server", "Server", "day", "Morning", "noon", "Noon", "sunset", "Sunset", "night", "Night", "midnight", "Midnight"),
             choice("tcWeather", "Weather", "server", "server", "Server", "clear", "Clear", "rain", "Rain", "thunder", "Storm"));
-        add("lowShield", "Low Shield", "Lower the shield in your hand so it covers less of your view", "render",
+        add("lowShield", "Low Shield", "Lower the shield in your hand so it covers less of your view", "vis-combat",
             new Slider("lowShieldA", "How much lower", 0, 60, 5, 30, "%"));
-        add("smallTotem", "Small Totem", "Shrink the totem-pop effect on your screen", "render",
+        add("smallTotem", "Small Totem", "Shrink the totem-pop effect on your screen", "vis-combat",
             new Slider("totemScale", "Size", 10, 100, 5, 40, "%"));
         add("oldAnim", "1.7 Animations", "Old-school item animations: a small dip after hitting, and swinging while you eat, drink, draw a bow or block", "vis-anim",
             new Toggle("oaNoDip", "Small item dip after a hit (instead of the big cooldown dip)", true),
@@ -186,6 +189,10 @@ public final class Mods {
 
     public static List<ModDef> inTab(String tab) {
         List<ModDef> out = new ArrayList<>();
+        if (tab.equals("vis-all")) { // grouped in tab order
+            for (String t : VIS_TABS) if (!t.equals("vis-all")) out.addAll(inTab(t));
+            return out;
+        }
         for (ModDef d : ALL) {
             boolean vis = d.cat().startsWith("vis-");
             // Modules "All" leaves the Visuals mods out; Visuals "All" shows only them

@@ -16,21 +16,13 @@ import net.treasureclient.compat.Gfx;
 import net.treasureclient.compat.V;
 import net.treasureclient.core.Config;
 import net.treasureclient.core.Mods;
-import net.treasureclient.core.Theme;
 import net.treasureclient.ui.Ui;
 
 /** Custom Crosshair (replaces Minecraft's) and Crosshair Addons (drawn around either one). */
 public final class Crosshair {
     private Crosshair() {}
 
-    /** In its own class so the items are only made when first drawn: 26.x can't make any until you've joined a world. */
-    private static final class Icons {
-        static final ItemStack ELYTRA = new ItemStack(Items.ELYTRA);
-        static final ItemStack ROCKET = new ItemStack(Items.FIREWORK_ROCKET);
-        static final ItemStack SHIELD = new ItemStack(Items.SHIELD);
-    }
-
-    private static long hitAt, shieldBreakAt, boostUntil;
+    private static long hitAt, shieldBreakAt, boostAt, boostUntil;
     // shield break: your axe hit a player who was blocking; if their shield drops right after, it broke
     private static int shieldTarget = -1;
     private static long shieldHitAt;
@@ -95,9 +87,11 @@ public final class Crosshair {
         if (Config.get().flag("chHit", true)) hitAt = System.currentTimeMillis();
     }
 
-    /** One of your melee hits landed. */
-    public static void meleeHit() {
-        if (Config.get().flag("chHitMelee", false)) hitAt = System.currentTimeMillis();
+    /** One of your melee hits landed (the hit marker is for hits on players, like the browser client). */
+    public static void meleeHit(int entityId) {
+        if (!Config.get().flag("chHitMelee", false)) return;
+        var level = Minecraft.getInstance().level;
+        if (level != null && level.getEntity(entityId) instanceof Player) hitAt = System.currentTimeMillis();
     }
 
     /** You swung at an entity. */
@@ -114,7 +108,8 @@ public final class Crosshair {
         Fireworks fw = stack.get(DataComponents.FIREWORKS);
         int flight = fw == null ? 1 : fw.flightDuration();
         long ticks = 10L * (flight + 1) + 5; // Minecraft adds 0-11 random ticks: use the middle
-        boostUntil = System.currentTimeMillis() + ticks * 50;
+        boostAt = System.currentTimeMillis();
+        boostUntil = boostAt + ticks * 50;
     }
 
     public static void tick(Minecraft mc) {
@@ -127,9 +122,27 @@ public final class Crosshair {
         Entity e = mc.level.getEntity(shieldTarget);
         if (e instanceof Player p && !p.isBlocking() && now - shieldHitAt > 50) {
             shieldTarget = -1;
-            if (Config.get().flag("chShieldBreak", true)) shieldBreakAt = now;
+            if (Config.get().flag("chShieldBreak", false)) shieldBreakAt = now;
         }
     }
+
+    // The browser client's icons: pixels on the 15 x 15 crosshair grid (x, y pairs, 0,0 = the crosshair's
+    // top-left corner), drawn like the crosshair itself, inverting what's behind them, so they're see-through.
+    private static final int[] TARGET = {4,4,5,4,9,4,10,4,4,5,10,5,4,10,5,10,9,10,10,10,4,9,10,9};
+    private static final int[] ELYTRA = {1,4,1,5,1,6,1,7,2,3,2,8,2,9,3,3,3,10,3,11,4,2,4,11,5,2,5,10,6,2,6,3,6,4,6,5,6,6,6,7,6,8,6,9,
+        7,2,7,3,8,2,8,3,8,4,8,5,8,6,8,7,8,8,8,9,9,2,9,10,10,2,10,11,11,3,11,10,11,11,12,3,12,8,12,9,13,4,13,5,13,6,13,7};
+    private static final int[] ROCKET = {12,5,2,6,3,6,4,6,5,6,6,6,7,6,8,6,9,6,10,6,11,6,12,6,13,6,1,7,2,7,3,7,4,7,5,7,6,7,7,7,8,7,9,7,
+        10,7,11,7,12,7,13,7,1,8,12,8,2,9,2,10};
+    private static final int[] HIT = {3,3,11,3,4,4,10,4,5,5,9,5,5,9,9,9,4,10,10,10,3,11,11,11};
+    private static final int[] SHIELD = {4,5,5,5,6,5,7,5,8,5,9,5,10,5,4,6,10,6,4,7,10,7,4,8,10,8,4,9,10,9,4,10,10,10,5,11,9,11,6,12,7,12,8,12};
+    private static final int[][] SHIELD_BREAK = {SHIELD,
+        {3,5,4,5,5,5,9,5,10,5,11,5,3,6,11,6,3,7,11,7,3,8,11,8,3,9,11,9,3,10,11,10,4,11,10,11,5,12,9,12,6,12,8,12},
+        {2,5,4,5,10,5,11,5,2,6,12,6,2,7,12,7,12,8,2,9,12,9,2,10,12,10,3,11,10,12},
+        {1,5,3,5,11,5,1,7,13,7,1,9,13,9,13,10,2,11,10,12},
+        {2,5,0,7,14,7,14,9,1,11,12,12}};
+    private static final int OFF_ELYTRA = 11, OFF_ROCKET = 19;
+    private static final float OFF_SHIELD = 8.5f;
+    private static final long HIT_MS = 400, BREAK_FRAME_MS = 70;
 
     public static void addons() {
         Minecraft mc = Minecraft.getInstance();
@@ -137,67 +150,47 @@ public final class Crosshair {
         Config c = Config.get();
         LocalPlayer you = mc.player;
         long now = System.currentTimeMillis();
-        Ui.begin();
-        try {
-            float cx = Ui.vw / 2f, cy = Ui.vh / 2f;
-            float r = (ours() ? clamp(c.num("crosshairSize", 22), 12, 40) / 2f : 9f) + 5f;
-            int accent = Theme.current().a1();
-            Entity t = mc.crosshairPickEntity;
-            boolean target = t != null && !t.isInvisible()
-                && (t instanceof Player || (c.flag("chMobs", false) && t instanceof Enemy));
-            if (target && c.flag("chTarget", true)) brackets(cx, cy, r, accent | 0xFF000000);
-            if (c.flag("chShieldUp", true) && t instanceof Player p && p.isBlocking())
-                icon(Icons.SHIELD, cx + r + 4, cy - 6, 12, 1f);
-            if (c.flag("chElytra", true) && you.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA))
-                icon(Icons.ELYTRA, cx - r - 16, cy + r - 4, 12, you.isFallFlying() ? 1f : 0.55f);
-            if (c.flag("chRocket", true) && now < boostUntil && you.isFallFlying()) {
-                String s = net.treasureclient.hud.Hud.dec1((boostUntil - now) / 1000f) + "s";
-                icon(Icons.ROCKET, cx + r + 2, cy + r - 4, 12, 1f);
-                Ui.text(Ui.MONOB, s, cx + r + 16, cy + r - 2, 9.5f, 0xFFFFFFFF, 0, 1);
-            } else if (now >= boostUntil) {
-                boostUntil = 0;
-            }
-            if (now - shieldBreakAt < 1200) {
-                float f = 1f - (now - shieldBreakAt) / 1200f;
-                icon(Icons.SHIELD, cx - 7, cy - r - 18, 14, f);
-                int a = Math.round(255 * f);
-                Ui.rect(cx - 8, cy - r - 11, 16, 2, a << 24 | 0xFF4A4A);
-            }
-            if (now - hitAt < 300) hitMarker(cx, cy, 1f - (now - hitAt) / 300f);
-        } finally {
-            Ui.end();
+        var win = mc.getWindow();
+        int left = (win.getGuiScaledWidth() - 15) / 2, top = (win.getGuiScaledHeight() - 15) / 2; // like Minecraft's crosshair
+        Entity t = mc.crosshairPickEntity;
+        if (c.flag("chTarget", true) && t instanceof net.minecraft.world.entity.LivingEntity le && le.isAlive() && !t.isInvisible()
+            && (t instanceof Player || (c.flag("chMobs", false) && t instanceof Enemy)))
+            put(TARGET, left, top);
+        if (c.flag("chElytra", true) && you.getItemBySlot(EquipmentSlot.CHEST).is(Items.ELYTRA))
+            put(ELYTRA, left, top + OFF_ELYTRA);
+        if (c.flag("chRocket", true) && you.isFallFlying() && now < boostUntil) {
+            float prog = Math.max(0.07f, (boostUntil - now) / (float) Math.max(1, boostUntil - boostAt));
+            putCut(ROCKET, left, top + OFF_ROCKET, prog);
+        } else if (now >= boostUntil) {
+            boostUntil = 0;
+        }
+        if (hitAt > 0 && now - hitAt < HIT_MS) put(HIT, left, top);
+        boolean breaking = c.flag("chShieldBreak", false) && shieldBreakAt > 0 && now - shieldBreakAt < BREAK_FRAME_MS * SHIELD_BREAK.length;
+        int[] shield = breaking ? SHIELD_BREAK[(int) ((now - shieldBreakAt) / BREAK_FRAME_MS)]
+            : c.flag("chShieldUp", false) && t instanceof Player p && p.isBlocking() ? SHIELD : null;
+        if (shield != null) {
+            var pose = Gfx.pose();
+            pose.pushMatrix();
+            pose.translate(0, OFF_SHIELD - (int) OFF_SHIELD); // the half pixel
+            put(shield, left, top + (int) OFF_SHIELD);
+            pose.popMatrix();
         }
     }
 
-    /** "[ ]" around the crosshair. */
-    private static void brackets(float cx, float cy, float r, int col) {
-        float h = 10, w = 3.5f, s = 1.5f;
-        Ui.rect(cx - r, cy - h / 2, s, h, col);
-        Ui.rect(cx - r, cy - h / 2, w, s, col);
-        Ui.rect(cx - r, cy + h / 2 - s, w, s, col);
-        Ui.rect(cx + r - s, cy - h / 2, s, h, col);
-        Ui.rect(cx + r - w, cy - h / 2, w, s, col);
-        Ui.rect(cx + r - w, cy + h / 2 - s, w, s, col);
+    private static void put(int[] px, int x, int y) {
+        for (int i = 0; i < px.length; i += 2) Gfx.fillInvert(x + px[i], y + px[i + 1], x + px[i] + 1, y + px[i + 1] + 1);
     }
 
-    /** A small white X that fades out. */
-    private static void hitMarker(float cx, float cy, float f) {
-        int col = Math.round(255 * f) << 24 | 0xFFFFFF;
-        var pose = Gfx.pose();
-        pose.pushMatrix();
-        pose.translate(cx * Ui.k, cy * Ui.k);
-        pose.rotate((float) (Math.PI / 4));
-        float gap = 4, len = 5, t = 1.5f;
-        Ui.rect(-gap - len, -t / 2, len, t, col);
-        Ui.rect(gap, -t / 2, len, t, col);
-        Ui.rect(-t / 2, -gap - len, t, len, col);
-        Ui.rect(-t / 2, gap, t, len, col);
-        pose.popMatrix();
-    }
-
-    /** An item icon {@code size} CSS px wide at (x, y). */
-    private static void icon(ItemStack stack, float x, float y, float size, float alpha) {
-        if (alpha >= 0.3f) Ui.item(stack, x, y, size); // item icons can't fade, so they just disappear at the end
+    /** Only the left part of the icon ({@code prog} of its width): the rocket boost running out. */
+    private static void putCut(int[] px, int x, int y, float prog) {
+        int minX = 99, maxX = -1;
+        for (int i = 0; i < px.length; i += 2) {
+            minX = Math.min(minX, px[i]);
+            maxX = Math.max(maxX, px[i]);
+        }
+        int cut = minX + Math.max(1, (int) Math.ceil(prog * (maxX - minX + 1)));
+        for (int i = 0; i < px.length; i += 2)
+            if (px[i] < cut) Gfx.fillInvert(x + px[i], y + px[i + 1], x + px[i] + 1, y + px[i + 1] + 1);
     }
 
     private static float clamp(int v, int lo, int hi) {

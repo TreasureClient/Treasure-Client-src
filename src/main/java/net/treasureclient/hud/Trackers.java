@@ -11,7 +11,11 @@ public final class Trackers {
     private static final ArrayDeque<Long> RIGHT = new ArrayDeque<>();
 
     public static void click(boolean left) {
-        (left ? LEFT : RIGHT).addLast(System.currentTimeMillis());
+        ArrayDeque<Long> q = left ? LEFT : RIGHT;
+        long now = System.currentTimeMillis();
+        // drop old clicks here too: with the CPS counter off nothing else does, and the list would keep growing
+        while (!q.isEmpty() && now - q.peekFirst() > 1000) q.pollFirst();
+        q.addLast(now);
     }
 
     public static int cps(boolean left) {
@@ -78,7 +82,7 @@ public final class Trackers {
             lastReach = pendingReach;
             combo++;
             lastComboHit = System.currentTimeMillis();
-            net.treasureclient.feature.Crosshair.meleeHit();
+            net.treasureclient.feature.Crosshair.meleeHit(entityId);
         }
     }
 

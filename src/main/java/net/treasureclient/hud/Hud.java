@@ -114,6 +114,30 @@ public final class Hud {
     /** Each element's size last frame (null = not shown last frame). */
     private static float[][] lastSize = new float[0][];
 
+    /** The left column, top to bottom: each box sits under the one before (6 px apart), like the browser client. */
+    private static final List<String> COLUMN = List.of("coords", "perfmon", "sprint", "sneak", "reach", "combo", "items");
+    /** Where stack() put each element's top (-1 = its own spot: not in the column, or placed with the HUD editor). */
+    private static float[] stackTop = new float[0];
+
+    private static void stack() {
+        if (stackTop.length != ENTRIES.size()) stackTop = new float[ENTRIES.size()];
+        java.util.Arrays.fill(stackTop, -1);
+        float y = 18;
+        for (String id : COLUMN) {
+            for (int i = 0; i < ENTRIES.size(); i++) {
+                Entry e = ENTRIES.get(i);
+                if (!e.id().equals(id)) continue;
+                float[] saved = Config.get().hud.get(id);
+                if ((saved != null && saved.length == 2) || !shown(e)) break;
+                float[] size = lastSize[i] != null ? lastSize[i] : e.el().render(0, 0, false);
+                lastSize[i] = size;
+                stackTop[i] = y;
+                y += size[1] + 6;
+                break;
+            }
+        }
+    }
+
     /**
      * Draws every shown element. Each one is placed using its size from the frame before, so it's
      * worked out once per frame instead of twice (measured, then drawn); only an element that just
@@ -121,6 +145,7 @@ public final class Hud {
      */
     private static void drawShown(java.util.Map<String, float[]> boxes) {
         if (lastSize.length != ENTRIES.size()) lastSize = new float[ENTRIES.size()][];
+        stack();
         for (int i = 0; i < ENTRIES.size(); i++) {
             Entry e = ENTRIES.get(i);
             if (!shown(e)) {
@@ -130,6 +155,8 @@ public final class Hud {
             float[] size = lastSize[i];
             if (size == null) size = e.el().render(0, 0, false);
             float[] pos = position(e, size[0], size[1]);
+            float stacked = stackTop[i];
+            if (stacked >= 0) pos[1] = stacked;
             float[] drawn = e.el().render(pos[0], pos[1], true);
             lastSize[i] = drawn;
             if (boxes != null) boxes.put(e.id(), new float[]{pos[0], pos[1], drawn[0], drawn[1]});
@@ -192,33 +219,32 @@ public final class Hud {
         return Config.get().str("coordPrecision", "1").equals("0") ? String.valueOf((long) Math.floor(v)) : dec1(v);
     }
 
+    /** Rows of LABEL value, labels in one column and values lined up in the next (the browser's 4-row grid). */
     private static float[] coords(float x, float y, boolean draw) {
         Player p = Minecraft.getInstance().player;
-        List<String[]> parts = new ArrayList<>();
-        parts.add(new String[]{"X", fmt(p.getX())});
-        parts.add(new String[]{"Y", fmt(p.getY())});
-        parts.add(new String[]{"Z", fmt(p.getZ())});
-        if (Config.get().flag("coordBiome", true)) parts.add(new String[]{"Biome", biome()});
-        float lh = VALUE * 1.35f;
-        float w = 11;
-        for (int i = 0; i < parts.size(); i++) {
-            w += Ui.width(Ui.MONOB, up(parts.get(i)[0]), LABEL, .12f) + 6 + Ui.width(Ui.HUD, parts.get(i)[1], VALUE, .01f);
-            if (i < parts.size() - 1) w += 12;
+        boolean biome = Config.get().flag("coordBiome", true);
+        String[] labels = biome ? COORD_LABELS : XYZ_LABELS;
+        String[] values = {fmt(p.getX()), fmt(p.getY()), fmt(p.getZ()), biome ? biome() : ""};
+        int n = labels.length;
+        float lh = VALUE * 1.35f, labelW = 0, valueW = 0;
+        for (int i = 0; i < n; i++) {
+            labelW = Math.max(labelW, Ui.width(Ui.MONOB, labels[i], LABEL, .12f));
+            valueW = Math.max(valueW, Ui.width(Ui.HUD, values[i], VALUE, .01f));
         }
-        w += 10;
-        float h = 5 + lh + 5;
+        float w = 11 + labelW + 10 + valueW + 10, h = 5 + n * lh + 5;
         if (draw) {
             Theme th = Theme.current();
             box(x, y, w, h);
-            float base = y + 5 + (lh - (Ui.asc(Ui.HUD) + 0.21f) * VALUE) / 2 + Ui.asc(Ui.HUD) * VALUE;
-            float cx = x + 11;
-            for (String[] part : parts) {
-                cx += Ui.textBase(Ui.MONOB, up(part[0]), cx, base - 1, LABEL, th.a1(), .12f) + 6;
-                cx += Ui.textBase(Ui.HUD, part[1], cx, base, VALUE, Theme.INK, .01f) + 12;
+            for (int i = 0; i < n; i++) {
+                float base = y + 5 + i * lh + (lh - (Ui.asc(Ui.HUD) + 0.21f) * VALUE) / 2 + Ui.asc(Ui.HUD) * VALUE;
+                Ui.textBase(Ui.MONOB, labels[i], x + 11, base - 1, LABEL, th.a1(), .12f);
+                Ui.textBase(Ui.HUD, values[i], x + 11 + labelW + 10, base, VALUE, Theme.INK, .01f);
             }
         }
         return new float[]{w, h};
     }
+
+    private static final String[] COORD_LABELS = {"X", "Y", "Z", "BIOME"}, XYZ_LABELS = {"X", "Y", "Z"};
 
     private static long biomeAt = Long.MIN_VALUE;
     private static Object biomeLevel;
