@@ -10,6 +10,7 @@ import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
 import net.treasureclient.core.Anim;
 import net.treasureclient.core.Config;
+import net.treasureclient.core.Linked;
 import net.treasureclient.core.ModDef;
 import net.treasureclient.core.Mods;
 import net.treasureclient.core.Theme;
@@ -256,8 +257,9 @@ public class ModMenuScreen extends TCScreen {
             String id = tabIds.get(i);
             String name = tabNames.get(i).toUpperCase(Locale.ROOT);
             List<ModDef> in = Mods.inTab(id);
+            if (vis && in.isEmpty()) continue; // a Visuals tab with nothing in it yet (hotbar, sky... come later)
             int on = 0;
-            for (ModDef d : in) if (Config.get().on(d.key())) on++;
+            for (ModDef d : in) if (Config.get().on(d.key()) || Linked.by(d.key()) != null) on++;
             String count = on + "/" + in.size();
             float nw = Ui.width(Ui.MONO, name, 12, .07f);
             float cw = Ui.width(Ui.MONO, count, 10.5f, .07f);
@@ -337,7 +339,8 @@ public class ModMenuScreen extends TCScreen {
             ModDef d = mods.get(i);
             float p = a(listAnimAt, 450, 40 + Math.min(i, 12) * 26);
             float ry = y + 14 * (1 - p);
-            boolean on = Config.get().on(d.key());
+            String link = Linked.by(d.key());
+            boolean on = link != null || Config.get().on(d.key());
             boolean hover = inList && Ui.in(mx, my, x0, y, x1 - x0, rh - 1);
             if (hover) Ui.rect(x0, ry, x1 - x0, rh - 1, Theme.alpha(pressed ? PRESS_BG : HOVER_BG, p));
             Ui.rect(x0, ry + rh - 1, x1 - x0, 1, Theme.alpha(Theme.INK_FAINT, p));
@@ -356,18 +359,23 @@ public class ModMenuScreen extends TCScreen {
             // the switch and gear on the right
             float swX = x1 - 6 - 40, swY = ry + (rh - 1 - 22) / 2;
             float gearX = swX - 16 - 28, gearY = ry + (rh - 1 - 28) / 2;
-            float textEnd = (d.hasSettings() ? gearX : swX) - 12 - 8;
+            boolean gearShown = link != null ? ModSettings.has(Linked.id(d.key())) : d.hasSettings();
+            float textEnd = (gearShown ? gearX : swX) - 12 - 8;
             // name + description
             float nameH = Ui.lineH(Ui.SEMI, 16), descH = Ui.lineH(Ui.TEXT, 13);
             float ty = ry + (rh - 1 - (nameH + 3 + descH)) / 2;
             Ui.text(Ui.SEMI, d.name(), cx, ty, 16, Theme.alpha(Theme.INK, p));
-            Ui.text(Ui.TEXT, ellipsis(Ui.TEXT, d.desc(), 13, textEnd - cx), cx, ty + nameH + 3, 13, Theme.alpha(Theme.INK_DIM, p));
+            if (link != null) // done by another installed mod: say which, in the theme colour
+                Ui.text(Ui.TEXT, ellipsis(Ui.TEXT, "Using " + link + " \u00B7 turned on by it, its settings open here", 13, textEnd - cx),
+                    cx, ty + nameH + 3, 13, Theme.alpha(th.a1(), p));
+            else
+                Ui.text(Ui.TEXT, ellipsis(Ui.TEXT, d.desc(), 13, textEnd - cx), cx, ty + nameH + 3, 13, Theme.alpha(Theme.INK_DIM, p));
             final ModDef def = d;
             // the whole row turns the mod on/off; right click opens its settings. Added before the gear,
             // because later entries are checked first and the gear sits on top of the row.
             hits.add(new Object[]{new float[]{x0, Math.max(top, y), x1 - x0, rh - 1}, (Runnable) () -> toggle(def),
-                d.hasSettings() ? (Runnable) () -> openSettings(def) : null});
-            if (d.hasSettings()) {
+                gearShown ? (Runnable) () -> openSettings(def) : null});
+            if (gearShown) {
                 boolean gh = Ui.in(mx, my, gearX, gearY, 28, 28) && inList;
                 float rot = anim(gears, d.key(), 0, 300).target(gh ? 1 : 0).get();
                 if (gh) Ui.round(gearX, gearY, 28, 28, 6, Theme.alpha(0x0FFFFFFF, p));
@@ -399,12 +407,27 @@ public class ModMenuScreen extends TCScreen {
     }
 
     private void toggle(ModDef d) {
+        if (Linked.by(d.key()) != null) { // another installed mod does this one: its own settings instead
+            openLinked(d);
+            return;
+        }
         Config.get().set(d.key(), !Config.get().on(d.key()));
         net.treasureclient.TreasureClient.onModToggled(d.key());
         playClick();
     }
 
+    /** Opens the settings of the installed mod that does this Treasure mod's job (if it has a settings page). */
+    private void openLinked(ModDef d) {
+        playClick();
+        String id = Linked.id(d.key());
+        if (id != null) ModSettings.open(id, this);
+    }
+
     private void openSettings(ModDef d) {
+        if (Linked.by(d.key()) != null) {
+            openLinked(d);
+            return;
+        }
         sub = d;
         subAt = System.nanoTime();
         searchFocus = false;

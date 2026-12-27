@@ -26,6 +26,17 @@ public class HandMixin {
         return hand;
     }
 
+    /** Sword Outline: only the item in your own first-person hand gets the outline. */
+    @Inject(method = "renderArmWithItem", at = @At("HEAD"))
+    private void treasureclient$handStart(CallbackInfo ci) {
+        net.treasureclient.feature.SwordOutline.inHand = true;
+    }
+
+    @Inject(method = "renderArmWithItem", at = @At("RETURN"))
+    private void treasureclient$handEnd(CallbackInfo ci) {
+        net.treasureclient.feature.SwordOutline.inHand = false;
+    }
+
     @Inject(method = "applyItemArmTransform", at = @At("TAIL"))
     private void treasureclient$arm(PoseStack pose, HumanoidArm arm, float equip, CallbackInfo ci) {
         OldAnim.afterArmTransform(pose, arm);

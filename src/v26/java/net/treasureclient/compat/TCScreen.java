@@ -19,6 +19,23 @@ public abstract class TCScreen extends Screen {
         super.extractRenderState(graphics, mouseX, mouseY, delta);
     }
 
+    /**
+     * 26.3 (SDL) only sends typed letters while text input is switched on. Minecraft switches it on for
+     * its own text boxes; our screens draw their own (search, server address...), so they switch it on
+     * themselves while they're open. Without this, typing in them did nothing.
+     */
+    @Override
+    public void added() {
+        super.added();
+        TextInput.start(this);
+    }
+
+    @Override
+    public void removed() {
+        TextInput.stop(this);
+        super.removed();
+    }
+
     @Override
     public void extractBackground(GuiGraphicsExtractor g, int mouseX, int mouseY, float delta) {
     }

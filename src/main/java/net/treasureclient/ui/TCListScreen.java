@@ -50,7 +50,8 @@ public abstract class TCListScreen extends TCScreen {
     /** Clickable boxes of the last frame: {x, y, w, h}, the action, and whether it clicks. */
     private final List<Object[]> hits = new ArrayList<>();
     /** Each button's hover fill (0..1) and when it was last drawn, like the browser's buttons. */
-    private final Map<String, float[]> fills = new HashMap<>();
+    /** Each button's hover fill (0..1) and when it was last drawn (ms; a double, since a float can't hold the clock). */
+    private final Map<String, double[]> fills = new HashMap<>();
     private String tip;
 
     protected TCListScreen(Component title, Screen parent) {
@@ -276,13 +277,13 @@ public abstract class TCListScreen extends TCScreen {
     private void button(Theme th, String label, int x, int y, int w, boolean enabled, boolean primary, int mx, int my, Runnable run) {
         int h = 20;
         boolean hovered = in(mx, my, x, y, w, h);
-        float[] st = fills.computeIfAbsent(label, k -> new float[2]);
+        double[] st = fills.computeIfAbsent(label, k -> new double[2]);
         long now = System.currentTimeMillis();
-        float dt = st[1] == 0 ? 0 : Math.min(0.05f, (now - (long) st[1]) / 1000f);
+        double dt = st[1] == 0 ? 0 : Math.max(0, Math.min(0.05, (now - st[1]) / 1000.0));
         st[1] = now;
-        float target = hovered && enabled ? 1 : 0, speed = dt / 0.14f;
+        double target = hovered && enabled ? 1 : 0, speed = dt / 0.14;
         st[0] = st[0] < target ? Math.min(target, st[0] + speed) : Math.max(target, st[0] - speed);
-        float f = primary && enabled ? 1f : st[0];
+        float f = primary && enabled ? 1f : (float) Math.max(0, Math.min(1, st[0]));
         int color;
         boolean shadow = true;
         if (!enabled) {

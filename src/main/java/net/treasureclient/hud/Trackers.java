@@ -65,25 +65,49 @@ public final class Trackers {
     private static double pendingReach;
     private static long pendingAt;
     public static int attacks, confirmed;
+    /** The target's hurt timer when you swung (or when last looked at), to see it start again. */
+    private static int pendingHurt;
 
     /** You swung at an entity (reach measured from your eyes to the nearest point of its box). */
-    public static void attacked(int entityId, double reach) {
+    public static void attacked(net.minecraft.world.entity.Entity target, double reach) {
         attacks++;
-        pendingTarget = entityId;
+        pendingTarget = target.getId();
         pendingReach = reach;
         pendingAt = System.currentTimeMillis();
+        pendingHurt = target instanceof net.minecraft.world.entity.LivingEntity le ? le.hurtTime : 0;
     }
 
     /** The server says an entity got hurt: counts as a hit if it's the one you swung at within a second. */
     public static void entityHurt(int entityId) {
-        if (entityId == pendingTarget && System.currentTimeMillis() - pendingAt < 1000) {
+        if (entityId == pendingTarget && System.currentTimeMillis() - pendingAt < 1000) confirm();
+    }
+
+    private static void confirm() {
+        int id = pendingTarget;
+        pendingTarget = -1;
+        confirmed++;
+        lastReach = pendingReach;
+        combo++;
+        lastComboHit = System.currentTimeMillis();
+        net.treasureclient.feature.Crosshair.meleeHit(id);
+    }
+
+    /**
+     * Many servers (ViaVersion ones especially) report a hit with the "hurt animation" message instead
+     * of the damage one, which the hook above never sees; then Reach stayed on its first number. So also
+     * count the hit when the mob you swung at starts its hurt flash, however the server said so.
+     */
+    private static void watchTarget() {
+        if (pendingTarget < 0) return;
+        if (System.currentTimeMillis() - pendingAt >= 1000) {
             pendingTarget = -1;
-            confirmed++;
-            lastReach = pendingReach;
-            combo++;
-            lastComboHit = System.currentTimeMillis();
-            net.treasureclient.feature.Crosshair.meleeHit(entityId);
+            return;
         }
+        var level = net.minecraft.client.Minecraft.getInstance().level;
+        if (level == null) return;
+        if (!(level.getEntity(pendingTarget) instanceof net.minecraft.world.entity.LivingEntity le)) return;
+        if (le.hurtTime > pendingHurt) confirm();
+        else pendingHurt = le.hurtTime;
     }
 
     /** You got hurt: the combo ends. */
@@ -91,7 +115,15 @@ public final class Trackers {
         combo = 0;
     }
 
+    private static int myHurt;
+
     public static void tick() {
+        watchTarget();
+        var me = net.minecraft.client.Minecraft.getInstance().player;
+        if (me != null) { // you got hit, however the server said so: the combo ends
+            if (me.hurtTime > myHurt) combo = 0;
+            myHurt = me.hurtTime;
+        }
         if (combo > 0 && System.currentTimeMillis() - lastComboHit > 3000) combo = 0;
     }
 

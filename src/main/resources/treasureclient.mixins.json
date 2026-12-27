@@ -43,7 +43,8 @@
     "CooldownsMixin",
     "WeatherMixin",
     "TimeMixin",
-    "ChatAddMixin"
+    "ChatAddMixin",
+    "SwordOutlineMixin"
   ],
   "injectors": {
     "defaultRequire": 1

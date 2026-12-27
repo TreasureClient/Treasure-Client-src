@@ -36,7 +36,7 @@ public final class Widgets {
     /** Label colour for the current widget (0 = leave Minecraft's), and whether to drop the shadow. */
     private static int labelColor;
     private static boolean labelNoShadow;
-    private static final Map<Object, float[]> HOVER = new WeakHashMap<>();
+    private static final Map<Object, double[]> HOVER = new WeakHashMap<>();
 
     /** Widgets can draw inside other widgets (buttons inside a settings list), so keep a stack. */
     private static final java.util.ArrayDeque<Object> STACK = new java.util.ArrayDeque<>();
@@ -68,14 +68,14 @@ public final class Widgets {
     /** Smooth 0..1 hover fill per widget (~140 ms, like the browser client). */
     private static float fill(boolean hovered) {
         Object key = current != null ? current : "_";
-        float[] st = HOVER.computeIfAbsent(key, k -> new float[]{0, 0});
-        float now = System.nanoTime() / 1e9f;
-        float dt = st[1] == 0 ? 0 : Math.min(0.05f, now - st[1]);
+        double[] st = HOVER.computeIfAbsent(key, k -> new double[]{0, 0});
+        double now = System.nanoTime() / 1e9; // a double: a float can't hold the clock to the frame
+        double dt = st[1] == 0 ? 0 : Math.max(0, Math.min(0.05, now - st[1]));
         st[1] = now;
-        float target = hovered ? 1 : 0, speed = dt / 0.14f;
+        double target = hovered ? 1 : 0, speed = dt / 0.14;
         if (st[0] < target) st[0] = Math.min(target, st[0] + speed);
         else if (st[0] > target) st[0] = Math.max(target, st[0] - speed);
-        return st[0];
+        return (float) st[0];
     }
 
     /** Draws the themed version of a widget sprite; false = not one of ours (Minecraft draws it). */

@@ -54,6 +54,7 @@ public final class TreasureClient implements ClientModInitializer {
             Toggles.tick(mc);
             net.treasureclient.feature.OldAnim.tick(mc);
             net.treasureclient.feature.HitColor.tick();
+            net.treasureclient.feature.SwordOutline.tick();
             net.treasureclient.feature.AutoGG.tick(mc);
             net.treasureclient.feature.Crosshair.tick(mc);
             while (MENU_KEY.consumeClick()) {
@@ -84,7 +85,7 @@ public final class TreasureClient implements ClientModInitializer {
             if (world.isClientSide()) {
                 Vec3 eye = player.getEyePosition();
                 double d = Math.sqrt(entity.getBoundingBox().distanceToSqr(eye));
-                Trackers.attacked(entity.getId(), d);
+                Trackers.attacked(entity, d);
                 net.treasureclient.feature.Crosshair.attacked(player, entity);
             }
             return InteractionResult.PASS;

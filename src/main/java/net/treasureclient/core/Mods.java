@@ -102,7 +102,7 @@ public final class Mods {
             choice("clockFmt", "Format", "24", "24", "24-hour", "12", "12-hour"),
             new Toggle("clockSecs", "Show seconds", false));
         add("cooldowns", "Cooldowns", "Time left on ender pearls, chorus fruit, wind charges, shields and other items you can't use yet", "hud");
-        add("crosshair", "Custom Crosshair", "Your own crosshair: shape, size, gap and colour", "vis-screen",
+        add("crosshair", "Custom Crosshair", "Your own crosshair: shape, size, gap and colour", "hud",
             choice("crosshairStyle", "Style", "cross", "cross", "Cross", "dot", "Dot", "tshape", "T-Shape"),
             new Slider("crosshairSize", "Size", 12, 40, 1, 22, ""),
             new Slider("crosshairThickness", "Thickness", 1, 5, 1, 2, ""),
@@ -110,7 +110,7 @@ public final class Mods {
             colors("crosshairColor", "Colour", "theme", "theme", 0xFFD76B, "white", 0xFFFFFF, "red", 0xFF4A4A,
                 "green", 0x5BEA6B, "cyan", 0x45E3E3, "black", 0x111111),
             new Slider("crosshairOpacity", "Opacity", 20, 100, 5, 100, "%"));
-        add("chAddons", "Crosshair Addons", "Small icons around the crosshair: target in reach, elytra, rocket boost, hit marker, shields", "vis-combat",
+        add("chAddons", "Crosshair Addons", "Small icons around the crosshair: target in reach, elytra, rocket boost, hit marker, shields", "hud",
             new Toggle("chTarget", "Brackets when a player is in reach", true),
             new Toggle("chMobs", "Hostile mobs too", false),
             new Toggle("chElytra", "Elytra icon while wearing one", true),
@@ -119,7 +119,7 @@ public final class Mods {
             new Toggle("chHitMelee", "Hit marker on melee hits too", false),
             new Toggle("chShieldBreak", "Shield break when you stun a shield", false),
             new Toggle("chShieldUp", "Shield icon when your target is blocking", false));
-        add("satDisplay", "Saturation Display", "A see-through gold layer on the food bar shows hidden saturation", "vis-screen");
+        add("satDisplay", "Saturation Display", "A see-through gold layer on the food bar shows hidden saturation", "hud");
         add("sbOn", "Scoreboard", "Hide the red numbers, change the size and background of the sidebar", "hud",
             new Toggle("sbNoNums", "Hide the red numbers", true),
             new Slider("sbScale", "Size", 50, 150, 5, 100, "%"),
@@ -129,32 +129,40 @@ public final class Mods {
         add("fullbright", "Fullbright", "Max brightness — see in caves & at night", "render");
         add("noHurtCam", "No Hurt Cam", "Stop the camera tilting when you take damage", "render");
         add("hitboxes", "Hitboxes", "Visual-only entity bounding boxes — no reach or aim assist", "render");
-        add("lowFire", "Low Fire", "Shorter fire overlay so it blocks less of your view", "vis-screen",
+        add("lowFire", "Low Fire", "Shorter fire overlay so it blocks less of your view", "render",
             new Slider("lowFireH", "Height", 0, 100, 5, 40, "%"));
         add("zoom", "Zoom", "Hold a key to zoom in", "render",
             new Slider("zoomLevel", "Strength", 10, 80, 5, 30, ""),
             new Toggle("smoothZoom", "Smooth zoom", false));
-        add("boOn", "Block Outline", "Colour and thickness of the box around the block you're looking at", "vis-world",
+        add("boOn", "Block Outline", "Colour, thickness, fill, glow and pulse of the box around the block you're looking at", "vis-world",
             colorsAny("boColor", "Colour", "black", "black", 0x000000, "white", 0xFFFFFF, "red", 0xFF4A4A, "orange", 0xFF8A3C,
                 "yellow", 0xFFE066, "green", 0x5BEA6B, "cyan", 0x45E3E3, "blue", 0x4A8CFF, "purple", 0x9A6BFF, "pink", 0xFF6FA8),
             new Slider("boWidth", "Thickness", 1, 6, 1, 2, ""),
-            new Slider("boAlpha", "Opacity", 10, 100, 5, 40, "%"));
-        add("hitColorOn", "Hit Color", "Change the red flash when players and mobs get hurt", "vis-combat",
+            new Slider("boAlpha", "Opacity", 10, 100, 5, 40, "%"),
+            new Toggle("boFill", "Fill the sides too", false),
+            new Toggle("boGlow", "Soft glow around the lines", false),
+            new Toggle("boPulse", "Pulse gently", false));
+        add("swOn", "Sword Outline", "A coloured outline around the sword in your hand", "vis-combat",
+            colorsAny("swColor", "Colour", "theme", "theme", 0xFFD76B, "white", 0xFFFFFF, "red", 0xFF4A4A, "orange", 0xFF8A3C,
+                "yellow", 0xFFE066, "green", 0x5BEA6B, "cyan", 0x45E3E3, "blue", 0x4A8CFF, "purple", 0x9A6BFF, "pink", 0xFF6FA8),
+            new Slider("swWidth", "Thickness", 1, 4, 1, 2, ""),
+            new Toggle("swAxes", "Axes and maces too", false));
+        add("hitColorOn", "Hit Color", "Change the red flash when players and mobs get hurt", "render",
             colors("hitColor", "Colour", "red", "red", 0xFF0000, "orange", 0xFF8A00, "yellow", 0xFFE000, "green", 0x30E030,
                 "cyan", 0x00E0E0, "blue", 0x3070FF, "purple", 0xA040FF, "pink", 0xFF50B0, "white", 0xFFFFFF),
             new Slider("hitAlpha", "Strength", 10, 80, 5, 30, "%"));
-        add("clearLiquids", "Clear Liquids", "See clearly when you are inside water or lava", "vis-world");
+        add("clearLiquids", "Clear Liquids", "See clearly when you are inside water or lava", "render");
         ALL.add(new ModDef("dynfov", "Dynamic FOV", "Zoom the view when sprinting, flying, with Speed or drawing a bow (turn off to keep it still)",
             "render", "dynfov", true, List.of()));
         add("tntTimer", "TNT Timer", "Show the fuse countdown above lit TNT", "render");
-        add("timeChanger", "Time & Weather", "Pick the time of day and the weather you see (only on your screen; the server doesn't change)", "vis-world",
+        add("timeChanger", "Time & Weather", "Pick the time of day and the weather you see (only on your screen; the server doesn't change)", "render",
             choice("tcTime", "Time", "server", "server", "Server", "day", "Morning", "noon", "Noon", "sunset", "Sunset", "night", "Night", "midnight", "Midnight"),
             choice("tcWeather", "Weather", "server", "server", "Server", "clear", "Clear", "rain", "Rain", "thunder", "Storm"));
-        add("lowShield", "Low Shield", "Lower the shield in your hand so it covers less of your view", "vis-combat",
+        add("lowShield", "Low Shield", "Lower the shield in your hand so it covers less of your view", "render",
             new Slider("lowShieldA", "How much lower", 0, 60, 5, 30, "%"));
-        add("smallTotem", "Small Totem", "Shrink the totem-pop effect on your screen", "vis-combat",
+        add("smallTotem", "Small Totem", "Shrink the totem-pop effect on your screen", "render",
             new Slider("totemScale", "Size", 10, 100, 5, 40, "%"));
-        add("oldAnim", "1.7 Animations", "Old-school item animations: a small dip after hitting, and swinging while you eat, drink, draw a bow or block", "vis-anim",
+        add("oldAnim", "1.7 Animations", "Old-school item animations: a small dip after hitting, and swinging while you eat, drink, draw a bow or block", "render",
             new Toggle("oaNoDip", "Small item dip after a hit (instead of the big cooldown dip)", true),
             new Toggle("oaUseSwing", "Swing while eating, drinking, using a bow or blocking", true));
         ALL.add(new ModDef("betterShift", "Better Shift", "Sneaking lowers your view only a little, like 1.8, so bridging doesn't bounce the screen (camera only)",
@@ -207,5 +215,5 @@ public final class Mods {
         "fps", "ping", "fpsGraph", "perfMonitor", "fullbright", "noHurtCam", "dynfov", "tntTimer", "crosshair", "hitboxes",
         "tAnim", "oldAnim", "hitColorOn", "tierTagger", "lowFire", "lowShield", "smallTotem", "zoom", "perfpack",
         "noParticles", "pauseUnfocused", "dynResOn", "toggleSprint", "toggleSneak", "via", "autoGG", "autoLogin", "pwHide",
-        "guiAnim", "_gear", "_search", "clock", "cooldowns", "chatTweaks", "timeChanger", "clickFix");
+        "guiAnim", "_gear", "_search", "clock", "cooldowns", "chatTweaks", "timeChanger", "clickFix", "swOn");
 }

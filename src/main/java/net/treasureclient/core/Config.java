@@ -98,6 +98,7 @@ public final class Config {
 
     // ---- mods ----
     public boolean on(String key) {
+        if (Linked.by(key) != null) return false; // another installed mod does it (see Linked)
         Boolean b = enabled.get(key);
         if (b != null) return b;
         ModDef d = Mods.byKey(key);
