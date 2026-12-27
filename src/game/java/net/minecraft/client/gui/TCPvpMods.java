@@ -44,15 +44,21 @@ public final class TCPvpMods {
 	public static int boColor = 0x000000;
 	/** Block Outline colour is the Rainbow choice (Visuals colour picker). */
 	public static boolean boRainbow = false;
+	// Sword Outline (1.7): a coloured outline around the sword in your own hand
+	public static boolean swOn = false, swRainbow = false, swAxes = false;
+	public static int swColor = 0xFFD76B, swWidth = 2;
 	public static float boAlpha = 0.4f;
 	public static float boWidth = 2.0f;
 	public static boolean boFill = false;
+	/** 1.7 block highlight: a soft wide halo under the lines, and a gentle pulse. */
+	public static boolean boGlow = false, boPulse = false;
 
 	public static void reset() {
 		reachOn = false; comboOn = false; itemsOn = false;
 		icArrow = true; icPearl = true; icGapple = true; icTotem = true; icPotion = true; icBlocks = false;
 		sbOn = false; sbNoNums = true; sbScale = 1.0f; sbBg = 0;
-		boOn = false; boColor = 0x000000; boRainbow = false; boAlpha = 0.4f; boWidth = 2.0f; boFill = false;
+		boOn = false; boColor = 0x000000; boRainbow = false; boAlpha = 0.4f; boWidth = 2.0f; boFill = false; boGlow = false; boPulse = false;
+		swOn = false; swRainbow = false; swAxes = false; swColor = 0xFFD76B; swWidth = 2;
 	}
 
 	/** One tcmods setting; returns false if it isn't one of ours. */
@@ -80,6 +86,15 @@ public final class TCPvpMods {
 		case "boAlpha": boAlpha = num(v, 40, 10, 100) / 100.0f; return true;
 		case "boWidth": boWidth = num(v, 2, 1, 6); return true;
 		case "boFill": boFill = on; return true;
+		case "boGlow": boGlow = on; return true;
+		case "boPulse": boPulse = on; return true;
+		case "swOn": swOn = on; return true;
+		case "swColor":
+			swRainbow = v.equals("rainbow");
+			if (!swRainbow) try { swColor = Integer.parseInt(v, 16) & 0xFFFFFF; } catch (Throwable t) {}
+			return true;
+		case "swWidth": swWidth = (int) num(v, 2, 1, 4); return true;
+		case "swAxes": swAxes = on; return true;
 		default: return false;
 		}
 	}
@@ -96,6 +111,7 @@ public final class TCPvpMods {
 	private static Entity attacked;
 	private static long attackAt;
 	private static double attackReach = -1;
+	private static int attackHurt, myHurt; // hurt timers, to see a new hurt start
 	private static double reach = -1;
 	private static int combo;
 	private static long comboAt;
@@ -126,6 +142,7 @@ public final class TCPvpMods {
 			attacked = target;
 			attackAt = now();
 			attackReach = d;
+			attackHurt = ((EntityLivingBase) target).hurtTime;
 			++lagAttacks;
 		} catch (Throwable t) {}
 	}
@@ -181,6 +198,17 @@ public final class TCPvpMods {
 		if (attacked != null && attacked.isDead) {
 			attacked = null;
 		}
+		// Many servers (through ViaVersion/ViaBackwards especially) report a hit as a hurt animation, not
+		// the hurt status the hook in EntityLivingBase sees; then Reach stayed on its first number. So also
+		// count the hit when the one you swung at starts its hurt flash, however the server said so.
+		if (attacked instanceof EntityLivingBase && attackAt != 0 && now() - attackAt < 1000L) {
+			int h = ((EntityLivingBase) attacked).hurtTime;
+			if (h > attackHurt) onHurt(attacked);
+			else attackHurt = h;
+		}
+		int mine = mc.player.hurtTime;
+		if (mine > myHurt) combo = 0; // you got hit: the combo ends
+		myHurt = mine;
 		if (combo > 0 && now() - comboAt >= 3000L) {
 			combo = 0;
 		}
@@ -240,8 +268,12 @@ public final class TCPvpMods {
 		WorldRenderer wr = tess.getBuffer();
 		boolean cull = GlStateManager.isCullEnabled();
 		GlStateManager.disableCull();
+		// Pulse: the whole highlight breathes between 55% and 100% of its opacity (one breath every 2 s)
+		float alpha = boPulse
+				? boAlpha * (0.775f + 0.225f * (float) Math.sin(Minecraft.getSystemTime() / 1000.0 * Math.PI))
+				: boAlpha;
 		if (boFill) {
-			GlStateManager.color(r, g, b, boAlpha * 0.35f);
+			GlStateManager.color(r, g, b, alpha * 0.35f);
 			wr.begin(7, DefaultVertexFormats.POSITION);
 			face(wr, bb);
 			tess.draw();
@@ -252,7 +284,20 @@ public final class TCPvpMods {
 		float p11 = GlStateManager.getProjectionReference().m11;
 		double px = 1.0 / (Math.max(0.1, Math.abs(p11)) * Math.max(1, mc.displayHeight)); // world size of a pixel at distance 1
 		double hw = boWidth * px; // half the width at distance 1 (strip is boWidth pixels wide)
-		GlStateManager.color(r, g, b, boAlpha);
+		if (boGlow) {
+			// Glow: the same edges, much wider and faint, drawn first so they sit under the lines
+			GlStateManager.color(r, g, b, alpha * 0.3f);
+			edges(wr, tess, bb, cx, cy, cz, hw * 3.0 + px * 2.0);
+		}
+		GlStateManager.color(r, g, b, alpha);
+		edges(wr, tess, bb, cx, cy, cz, hw);
+		if (cull) {
+			GlStateManager.enableCull();
+		}
+	}
+
+	/** The 12 edges of the box as camera-facing strips of half-width hw (at distance 1). */
+	private static void edges(WorldRenderer wr, Tessellator tess, AxisAlignedBB bb, double cx, double cy, double cz, double hw) {
 		wr.begin(7, DefaultVertexFormats.POSITION);
 		double x0 = bb.minX, y0 = bb.minY, z0 = bb.minZ, x1 = bb.maxX, y1 = bb.maxY, z1 = bb.maxZ;
 		edge(wr, x0, y0, z0, x1, y0, z0, cx, cy, cz, hw);
@@ -268,9 +313,6 @@ public final class TCPvpMods {
 		edge(wr, x0, y1, z0, x0, y1, z1, cx, cy, cz, hw);
 		edge(wr, x1, y1, z0, x1, y1, z1, cx, cy, cz, hw);
 		tess.draw();
-		if (cull) {
-			GlStateManager.enableCull();
-		}
 	}
 
 	/** One edge as a strip facing the camera, stretched a little past its ends to fill corners. */
@@ -316,5 +358,53 @@ public final class TCPvpMods {
 		wr.pos(bx, by, bz).endVertex();
 		wr.pos(cx, cy, cz).endVertex();
 		wr.pos(dx, dy, dz).endVertex();
+	}
+	// ------------------------------------------------------------------ Sword Outline
+	// The sword is drawn a few extra times behind the real one, nudged up, down and to the sides by the
+	// outline's thickness, in one flat colour (the shader's colour blend: texture shape, our colour). The
+	// copies are grown from the eye, which keeps them in the same place on screen but pushes them back,
+	// so the real sword covers them except at its edges. Same idea as the Fabric mod.
+	private static final Matrix4f SW_SAVED = new Matrix4f(), SW_SHIFT = new Matrix4f(), SW_OUT = new Matrix4f();
+	private static final net.lax1dude.eaglercraft.vector.Vector3f SW_VEC = new net.lax1dude.eaglercraft.vector.Vector3f();
+	private static final float SW_GROW = 1.05f;
+
+	public static boolean swordOutlined(ItemStack s) {
+		if (!swOn || s == null || s.func_190926_b()) return false;
+		Item it = s.getItem();
+		return it instanceof net.minecraft.item.ItemSword || (swAxes && it instanceof net.minecraft.item.ItemAxe);
+	}
+
+	/** Draws the outline copies; call just before the real item is drawn. */
+	public static void swordOutline(Runnable draw) {
+		Minecraft mc = Minecraft.getMinecraft();
+		int col = swRainbow ? TCVisuals.rainbow(4000L) : swColor;
+		float r = (col >> 16 & 255) / 255.0f, g = (col >> 8 & 255) / 255.0f, b = (col & 255) / 255.0f;
+		float d = Math.max(1, Math.min(4, swWidth)) * SW_GROW / Math.max(1, mc.displayHeight);
+		float diag = d * 0.7071f;
+		float[] offs = { d, 0, -d, 0, 0, d, 0, -d, diag, diag, -diag, diag, diag, -diag, -diag, -diag };
+		boolean lit = GlStateManager.isLightingOn();
+		SW_SAVED.load(GlStateManager.getModelViewReference());
+		GlStateManager.disableLighting();
+		GlStateManager.enableShaderBlendAdd();
+		GlStateManager.setShaderBlendSrc(0.0f, 0.0f, 0.0f, 1.0f);
+		GlStateManager.setShaderBlendAdd(r, g, b, 0.0f);
+		try {
+			for (int i = 0; i < offs.length; i += 2) {
+				SW_SHIFT.setIdentity();
+				SW_VEC.set(offs[i], offs[i + 1], 0.0f);
+				SW_SHIFT.translate(SW_VEC);
+				SW_VEC.set(SW_GROW, SW_GROW, SW_GROW);
+				SW_SHIFT.scale(SW_VEC);
+				Matrix4f.mul(SW_SHIFT, SW_SAVED, SW_OUT);
+				GlStateManager.loadMatrix(SW_OUT);
+				draw.run();
+			}
+		} finally {
+			GlStateManager.loadMatrix(SW_SAVED);
+			GlStateManager.setShaderBlendSrc(1.0f, 1.0f, 1.0f, 1.0f);
+			GlStateManager.setShaderBlendAdd(0.0f, 0.0f, 0.0f, 0.0f);
+			GlStateManager.disableShaderBlendAdd();
+			if (lit) GlStateManager.enableLighting();
+		}
 	}
 }

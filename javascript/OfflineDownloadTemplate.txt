@@ -1872,7 +1872,6 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             <button class="tc-cat tc-vcat" data-cat="vis-anim">Animations</button>
             <button class="tc-cat tc-vcat" data-cat="vis-combat">Combat</button>
             <button class="tc-cat tc-vcat" data-cat="vis-world">World</button>
-            <button class="tc-cat tc-vcat" data-cat="vis-screen">Screen</button>
           </div>
           <!-- hud -->
           <div class="tc-panel active" data-panel="hud" data-group="hud">
@@ -1977,6 +1976,22 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             <div class="tc-mod">
               <div class="tc-row"><div class="tc-lab"><b>HUD Editor</b><i>Drag any enabled HUD element to reposition it</i></div><button class="tc-apply tc-btn-sm" id="tc-hud-edit">Edit Layout</button></div>
             </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Saturation Display</b><i>Gold outlines on the food bar show hidden saturation</i></div><div class="tc-sw" data-mod="satDisplay"><i></i></div></div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Crosshair Addons</b><i>Small icons around the crosshair: target in reach, elytra, rocket boost, hit marker, shields</i></div><button class="tc-gear" data-gear="chcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="chAddons"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="chcfg">
+                <div class="tc-cfg-row"><span>Brackets when a player is in reach</span><div class="tc-sw on" data-mod="chTarget" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Hostile mobs too</span><div class="tc-sw" data-mod="chMobs" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Elytra icon while wearing one</span><div class="tc-sw on" data-mod="chElytra" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Rocket boost time left</span><div class="tc-sw on" data-mod="chRocket" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Hit marker when your arrow hits a player</span><div class="tc-sw on" data-mod="chHit" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Hit marker on melee hits too</span><div class="tc-sw" data-mod="chHitMelee" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Shield break when you stun a shield</span><div class="tc-sw" data-mod="chShieldBreak" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Shield icon when your target is blocking</span><div class="tc-sw" data-mod="chShieldUp" style="margin-left:auto;"><i></i></div></div>
+              </div>
+            </div>
           </div>
           <!-- visual -->
           <div class="tc-panel" data-panel="visual" data-group="render">
@@ -2047,6 +2062,82 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
                 <div class="tc-cfg-row"><span></span><span class="tc-hint">Lower strength = closer zoom · higher speed = snappier</span></div>
               </div>
             </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>1.7 Animations</b><i>Old-school sword blocking, small hit dip, sweep and sprint hit swings</i></div><button class="tc-gear" data-gear="oacfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="oldAnim"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="oacfg">
+                <div class="tc-cfg-row"><span>Sword blocking (1.8 servers, hold right-click)</span><div class="tc-sw on" data-mod="oaBlock" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Small item dip on hit (shows the cooldown)</span><div class="tc-sw on" data-mod="oaNoDip" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Sweep = sideways slash, sprint hit = forward stab</span><div class="tc-sw on" data-mod="oaHitSwing" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Swing while eating / bow</span><div class="tc-sw on" data-mod="oaUseSwing" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Red armor on hit</span><div class="tc-sw on" data-mod="oaArmor" style="margin-left:auto;"><i></i></div></div>
+              </div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Hit Color</b><i>Change the red flash when players and mobs get hurt</i></div><button class="tc-gear" data-gear="hitcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="hitColorOn"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="hitcfg">
+                <div class="tc-cfg-row"><span>Color</span>
+                  <div class="tc-seg tc-seg-sm" data-seg="hitColor">
+                    <button data-val="red">Red</button>
+                    <button data-val="orange">Orange</button>
+                    <button data-val="yellow">Yellow</button>
+                    <button data-val="green">Green</button>
+                    <button data-val="cyan">Cyan</button>
+                    <button data-val="blue">Blue</button>
+                    <button data-val="purple">Purple</button>
+                    <button data-val="pink">Pink</button>
+                    <button data-val="white">White</button>
+                  </div>
+                </div>
+                <div class="tc-cfg-row"><span>Strength</span><div class="tc-slider"><input type="range" min="10" max="80" step="5" value="30" data-mod="hitAlpha"><span class="tc-val">30</span></div></div>
+              </div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Low Fire</b><i>Shorter fire overlay so it blocks less of your view</i></div><button class="tc-gear" data-gear="lowfirecfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="lowFire"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="lowfirecfg">
+                <div class="tc-cfg-row"><span>Fire height</span><div class="tc-slider"><input type="range" min="5" max="100" step="5" value="40" data-mod="lowFireH"><span class="tc-val">40</span></div></div>
+              </div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Low Shield</b><i>Lower the blocking shield so it covers less view</i></div><button class="tc-gear" data-gear="lowshieldcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="lowShield"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="lowshieldcfg">
+                <div class="tc-cfg-row"><span>Shield drop</span><div class="tc-slider"><input type="range" min="0" max="60" step="5" value="30" data-mod="lowShieldA"><span class="tc-val">30</span></div></div>
+              </div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Small Totem</b><i>Shrink the totem-pop effect on your screen</i></div><button class="tc-gear" data-gear="totemcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="smallTotem"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="totemcfg">
+                <div class="tc-cfg-row"><span>Totem size</span><div class="tc-slider"><input type="range" min="10" max="100" step="5" value="40" data-mod="totemScale"><span class="tc-val">40</span></div></div>
+              </div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Clear Liquids</b><i>See clearly when you are inside water or lava</i></div><div class="tc-sw" data-mod="clearLiquids"><i></i></div></div>
+            </div>
+            <div class="tc-mod">
+              <div class="tc-row"><div class="tc-lab"><b>Custom Crosshair</b><i>Themed crosshair overlay</i></div><button class="tc-gear" data-gear="chcfg" aria-label="Settings">⚙</button><div class="tc-sw on" data-mod="crosshair"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="chcfg">
+                <div class="tc-cfg-row"><span>Style</span>
+                  <div class="tc-seg" data-seg="crosshairStyle">
+                    <button data-val="cross">Cross</button>
+                    <button data-val="dot">Dot</button>
+                    <button data-val="tshape">T-Shape</button>
+                  </div>
+                </div>
+                <div class="tc-cfg-row"><span>Size</span><div class="tc-slider"><input type="range" min="12" max="40" step="1" data-mod="crosshairSize"><span class="tc-val">22</span></div></div>
+                <div class="tc-cfg-row"><span>Thickness</span><div class="tc-slider"><input type="range" min="1" max="5" step="1" data-mod="crosshairThickness"><span class="tc-val">2</span></div></div>
+                <div class="tc-cfg-row"><span>Gap</span><div class="tc-slider"><input type="range" min="0" max="8" step="1" data-mod="crosshairGap"><span class="tc-val">3</span></div></div>
+                <div class="tc-cfg-row"><span>Color</span>
+                  <div class="tc-seg tc-seg-sm" data-seg="crosshairColor">
+                    <button data-val="theme">Theme</button>
+                    <button data-val="white">White</button>
+                    <button data-val="red">Red</button>
+                    <button data-val="green">Green</button>
+                    <button data-val="cyan">Cyan</button>
+                    <button data-val="black">Black</button>
+                  </div>
+                </div>
+                <div class="tc-cfg-row"><span>Opacity</span><div class="tc-slider"><input type="range" min="20" max="100" step="5" data-mod="crosshairOpacity"><span class="tc-val">100</span></div></div>
+              </div>
+            </div>
           </div>
           <!-- visuals: animations & looks -->
           <div class="tc-panel" data-panel="visanim" data-group="vis-anim">
@@ -2081,66 +2172,35 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
                 <div class="tc-cfg-row"><span>Hit sparkles (burst where your hit lands)</span><div class="tc-sw on" data-mod="taHitFx" style="margin-left:auto;"><i></i></div></div>
               </div>
             </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>1.7 Animations</b><i>Old-school sword blocking, small hit dip, sweep and sprint hit swings</i></div><button class="tc-gear" data-gear="oacfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="oldAnim"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="oacfg">
-                <div class="tc-cfg-row"><span>Sword blocking (1.8 servers, hold right-click)</span><div class="tc-sw on" data-mod="oaBlock" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Small item dip on hit (shows the cooldown)</span><div class="tc-sw on" data-mod="oaNoDip" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Sweep = sideways slash, sprint hit = forward stab</span><div class="tc-sw on" data-mod="oaHitSwing" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Swing while eating / bow</span><div class="tc-sw on" data-mod="oaUseSwing" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Red armor on hit</span><div class="tc-sw on" data-mod="oaArmor" style="margin-left:auto;"><i></i></div></div>
-              </div>
-            </div>
           </div>
           <div class="tc-panel" data-panel="viscombat" data-group="vis-combat">
             <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Hit Color</b><i>Change the red flash when players and mobs get hurt</i></div><button class="tc-gear" data-gear="hitcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="hitColorOn"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="hitcfg">
-                <div class="tc-cfg-row"><span>Color</span>
-                  <div class="tc-seg tc-seg-sm" data-seg="hitColor">
-                    <button data-val="red">Red</button>
-                    <button data-val="orange">Orange</button>
-                    <button data-val="yellow">Yellow</button>
-                    <button data-val="green">Green</button>
-                    <button data-val="cyan">Cyan</button>
-                    <button data-val="blue">Blue</button>
-                    <button data-val="purple">Purple</button>
-                    <button data-val="pink">Pink</button>
-                    <button data-val="white">White</button>
+              <div class="tc-row"><div class="tc-lab"><b>Sword Outline</b><i>A coloured outline around the sword in your hand</i></div><button class="tc-gear" data-gear="swcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="swOn"><i></i></div></div>
+              <div class="tc-cfg" data-cfg="swcfg">
+                <div class="tc-cfg-row"><span>Colour</span>
+                  <div class="tc-seg tc-seg-sm tc-swatches" data-seg="swColor">
+                    <button data-val="theme" style="--c:var(--a-1)" title="Theme">Theme</button>
+                    <button data-val="white" style="--c:#ffffff" title="White">White</button>
+                    <button data-val="red" style="--c:#ff4a4a" title="Red">Red</button>
+                    <button data-val="orange" style="--c:#ff8a3c" title="Orange">Orange</button>
+                    <button data-val="yellow" style="--c:#ffe066" title="Yellow">Yellow</button>
+                    <button data-val="green" style="--c:#5bea6b" title="Green">Green</button>
+                    <button data-val="cyan" style="--c:#45e3e3" title="Cyan">Cyan</button>
+                    <button data-val="blue" style="--c:#4a8cff" title="Blue">Blue</button>
+                    <button data-val="purple" style="--c:#9a6bff" title="Purple">Purple</button>
+                    <button data-val="pink" style="--c:#ff6fa8" title="Pink">Pink</button>
+                    <button data-val="rainbow" class="tc-sw-rainbow" title="Rainbow">Rainbow</button>
+                    <label class="tc-sw-custom" title="Pick any colour"><input type="color" data-color="swColor" value="#ffd76b"><span>Custom</span></label>
                   </div>
                 </div>
-                <div class="tc-cfg-row"><span>Strength</span><div class="tc-slider"><input type="range" min="10" max="80" step="5" value="30" data-mod="hitAlpha"><span class="tc-val">30</span></div></div>
-              </div>
-            </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Crosshair Addons</b><i>Small icons around the crosshair: target in reach, elytra, rocket boost, hit marker, shields</i></div><button class="tc-gear" data-gear="chcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="chAddons"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="chcfg">
-                <div class="tc-cfg-row"><span>Brackets when a player is in reach</span><div class="tc-sw on" data-mod="chTarget" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Hostile mobs too</span><div class="tc-sw" data-mod="chMobs" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Elytra icon while wearing one</span><div class="tc-sw on" data-mod="chElytra" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Rocket boost time left</span><div class="tc-sw on" data-mod="chRocket" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Hit marker when your arrow hits a player</span><div class="tc-sw on" data-mod="chHit" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Hit marker on melee hits too</span><div class="tc-sw" data-mod="chHitMelee" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Shield break when you stun a shield</span><div class="tc-sw" data-mod="chShieldBreak" style="margin-left:auto;"><i></i></div></div>
-                <div class="tc-cfg-row"><span>Shield icon when your target is blocking</span><div class="tc-sw" data-mod="chShieldUp" style="margin-left:auto;"><i></i></div></div>
-              </div>
-            </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Low Shield</b><i>Lower the blocking shield so it covers less view</i></div><button class="tc-gear" data-gear="lowshieldcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="lowShield"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="lowshieldcfg">
-                <div class="tc-cfg-row"><span>Shield drop</span><div class="tc-slider"><input type="range" min="0" max="60" step="5" value="30" data-mod="lowShieldA"><span class="tc-val">30</span></div></div>
-              </div>
-            </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Small Totem</b><i>Shrink the totem-pop effect on your screen</i></div><button class="tc-gear" data-gear="totemcfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="smallTotem"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="totemcfg">
-                <div class="tc-cfg-row"><span>Totem size</span><div class="tc-slider"><input type="range" min="10" max="100" step="5" value="40" data-mod="totemScale"><span class="tc-val">40</span></div></div>
+                <div class="tc-cfg-row"><span>Thickness</span><div class="tc-slider"><input type="range" min="1" max="4" step="1" value="2" data-mod="swWidth"><span class="tc-val">2</span></div></div>
+                <div class="tc-cfg-row"><span>Axes too</span><div class="tc-sw" data-mod="swAxes" style="margin-left:auto;"><i></i></div></div>
               </div>
             </div>
           </div>
           <div class="tc-panel" data-panel="visworld" data-group="vis-world">
             <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Block Outline</b><i>Colour and thickness of the box around the block you're looking at</i></div><button class="tc-gear" data-gear="bocfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="boOn"><i></i></div></div>
+              <div class="tc-row"><div class="tc-lab"><b>Block Outline</b><i>Colour, thickness, fill, glow and pulse of the box around the block you're looking at</i></div><button class="tc-gear" data-gear="bocfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="boOn"><i></i></div></div>
               <div class="tc-cfg" data-cfg="bocfg">
                 <div class="tc-cfg-row"><span>Colour</span>
                   <div class="tc-seg tc-seg-sm tc-swatches" data-seg="boColor">
@@ -2161,46 +2221,8 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
                 <div class="tc-cfg-row"><span>Thickness</span><div class="tc-slider"><input type="range" min="1" max="6" step="1" value="2" data-mod="boWidth"><span class="tc-val">2</span></div></div>
                 <div class="tc-cfg-row"><span>Opacity</span><div class="tc-slider"><input type="range" min="10" max="100" step="5" value="40" data-mod="boAlpha"><span class="tc-val">40</span></div></div>
                 <div class="tc-cfg-row"><span>Fill the sides too</span><div class="tc-sw" data-mod="boFill" style="margin-left:auto;"><i></i></div></div>
-              </div>
-            </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Clear Liquids</b><i>See clearly when you are inside water or lava</i></div><div class="tc-sw" data-mod="clearLiquids"><i></i></div></div>
-            </div>
-          </div>
-          <div class="tc-panel" data-panel="visscreen" data-group="vis-screen">
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Custom Crosshair</b><i>Themed crosshair overlay</i></div><button class="tc-gear" data-gear="chcfg" aria-label="Settings">⚙</button><div class="tc-sw on" data-mod="crosshair"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="chcfg">
-                <div class="tc-cfg-row"><span>Style</span>
-                  <div class="tc-seg" data-seg="crosshairStyle">
-                    <button data-val="cross">Cross</button>
-                    <button data-val="dot">Dot</button>
-                    <button data-val="tshape">T-Shape</button>
-                  </div>
-                </div>
-                <div class="tc-cfg-row"><span>Size</span><div class="tc-slider"><input type="range" min="12" max="40" step="1" data-mod="crosshairSize"><span class="tc-val">22</span></div></div>
-                <div class="tc-cfg-row"><span>Thickness</span><div class="tc-slider"><input type="range" min="1" max="5" step="1" data-mod="crosshairThickness"><span class="tc-val">2</span></div></div>
-                <div class="tc-cfg-row"><span>Gap</span><div class="tc-slider"><input type="range" min="0" max="8" step="1" data-mod="crosshairGap"><span class="tc-val">3</span></div></div>
-                <div class="tc-cfg-row"><span>Color</span>
-                  <div class="tc-seg tc-seg-sm" data-seg="crosshairColor">
-                    <button data-val="theme">Theme</button>
-                    <button data-val="white">White</button>
-                    <button data-val="red">Red</button>
-                    <button data-val="green">Green</button>
-                    <button data-val="cyan">Cyan</button>
-                    <button data-val="black">Black</button>
-                  </div>
-                </div>
-                <div class="tc-cfg-row"><span>Opacity</span><div class="tc-slider"><input type="range" min="20" max="100" step="5" data-mod="crosshairOpacity"><span class="tc-val">100</span></div></div>
-              </div>
-            </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Saturation Display</b><i>Gold outlines on the food bar show hidden saturation</i></div><div class="tc-sw" data-mod="satDisplay"><i></i></div></div>
-            </div>
-            <div class="tc-mod">
-              <div class="tc-row"><div class="tc-lab"><b>Low Fire</b><i>Shorter fire overlay so it blocks less of your view</i></div><button class="tc-gear" data-gear="lowfirecfg" aria-label="Settings">⚙</button><div class="tc-sw" data-mod="lowFire"><i></i></div></div>
-              <div class="tc-cfg" data-cfg="lowfirecfg">
-                <div class="tc-cfg-row"><span>Fire height</span><div class="tc-slider"><input type="range" min="5" max="100" step="5" value="40" data-mod="lowFireH"><span class="tc-val">40</span></div></div>
+                <div class="tc-cfg-row"><span>Soft glow around the lines</span><div class="tc-sw" data-mod="boGlow" style="margin-left:auto;"><i></i></div></div>
+                <div class="tc-cfg-row"><span>Pulse gently</span><div class="tc-sw" data-mod="boPulse" style="margin-left:auto;"><i></i></div></div>
               </div>
             </div>
           </div>
@@ -2415,7 +2437,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       depix:false, depixQ:'4', noParticles:false, noHurtCam:false, tntTimer:false, celeritas:true, via:true, entcull:true, pcull:true, vanillafix:true, ebe:true, lithium:true, ifast:true, dynfps:true, memsaver:true, pcore:true, c2me:true, dynfov:false, dynResOn:false, bfmath:true, badopt:true, xcull:true, viaguess:true, viatrade:true, viaanim:true, cextra:true, ceAnim:true, ceAnimWater:true, ceAnimLava:true, ceAnimFire:true, ceAnimPortal:true, ceAnimBlock:true, ceRainSplash:true, ceBreakFx:true, ceHitFx:true, ceSky:true, ceStars:true, ceSunMoon:true, ceWeather:true, ceFrames:true, ceStands:true, cePaintings:true, ceBeacon:true, ceEnchBook:true, cePiston:true, ceToasts:true, leafCull:'solid', entDist:0, oldAnim:false, oaBlock:true, oaNoDip:true, oaUseSwing:true, oaArmor:true, oaHitSwing:true, tAnim:false, taStyle:'treasure', taSpeed:100, taPunch:true, taDraw:true, taSway:true, taBlockHit:true, taParticles:'treasure', taTotemFx:true, taHitFx:true, taEat:true, taThrow:true, perfpack:true, clearWater:true, satDisplay:false, clearLiquids:false, hitColorOn:false, hitColor:'red', hitAlpha:30, chAddons:false, chTarget:true, chMobs:false, chElytra:true, chRocket:true, chHit:true, chHitMelee:false, chShieldBreak:false, chShieldUp:false, tierTagger:false, ttMode:'highest', autoGG:false, agMsg:'gg', agDelay:1000, agGlhf:false,
       pauseUnfocused:false,
       reachDisp:false, reachStyle:'box', combo:false, itemCount:false, icArrow:true, icPearl:true, icGapple:true, icTotem:true, icPotion:true, icBlocks:false, icHideZero:true,
-      sbOn:false, sbNoNums:true, sbScale:100, sbBg:'normal', boOn:false, boColor:'black', boWidth:2, boAlpha:40, boFill:false,
+      sbOn:false, sbNoNums:true, sbScale:100, sbBg:'normal', boOn:false, boColor:'black', boWidth:2, boAlpha:40, boFill:false, boGlow:false, boPulse:false, swOn:false, swColor:'theme', swWidth:2, swAxes:false,
       zoom:false, zoomLevel:30, zoomKeyCode:'KeyC', zoomKeyLabel:'C', smoothZoom:false, zoomSpeed:8,
       resolutionScale:100,
       theme:'normal', themeTitles:{}, themeBg:{}, themeBlur:{}, titleFont:"'Outfit', system-ui, sans-serif",
@@ -2515,6 +2537,15 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
        "k=v,k=v" string.
        ============================================================ */
     // Visuals colour picker: a preset name, 'rainbow', or '#rrggbb' (any colour)
+    // the theme's accent colour as rrggbb (for 'theme' colour settings the game draws)
+    function tcAccentHex() {
+      try {
+        var c = getComputedStyle(root).getPropertyValue('--a-1').trim();
+        if (/^#[0-9a-f]{6}$/i.test(c)) return c.slice(1).toLowerCase();
+        if (/^#[0-9a-f]{3}$/i.test(c)) return (c[1] + c[1] + c[2] + c[2] + c[3] + c[3]).toLowerCase();
+      } catch (e) {}
+      return 'ffd76b';
+    }
     function tcColorOut(v, names, def) {
       v = String(v == null ? '' : v);
       if (v === 'rainbow') return 'rainbow';
@@ -2650,7 +2681,13 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           'boColor=' + tcColorOut(state.boColor, {black:'000000', white:'ffffff', red:'ff3333', orange:'ff8800', yellow:'ffee00', green:'33ff66', cyan:'00ffff', blue:'3377ff', purple:'aa44ff', pink:'ff55cc'}, '000000'),
           'boWidth=' + (state.boWidth || 2),
           'boAlpha=' + (state.boAlpha || 40),
-          'boFill=' + (state.boFill ? 1 : 0)
+          'boFill=' + (state.boFill ? 1 : 0),
+          'boGlow=' + (state.boGlow ? 1 : 0),
+          'boPulse=' + (state.boPulse ? 1 : 0),
+          'swOn=' + (state.swOn ? 1 : 0),
+          'swColor=' + (state.swColor === 'theme' || !state.swColor ? tcAccentHex() : tcColorOut(state.swColor, {white:'ffffff', red:'ff4a4a', orange:'ff8a3c', yellow:'ffe066', green:'5bea6b', cyan:'45e3e3', blue:'4a8cff', purple:'9a6bff', pink:'ff6fa8'}, 'ffd76b')),
+          'swWidth=' + (state.swWidth || 2),
+          'swAxes=' + (state.swAxes ? 1 : 0)
         ];
         // mod settings from the game's Video Settings ("vs" keys)
         if (state.vs && typeof state.vs === 'object') Object.keys(state.vs).forEach(function (k) { parts.push(k + '=' + state.vs[k]); });
@@ -2971,6 +3008,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         autoGG: '<path d="M4 5h16v11H9l-5 4z"/><path d="M9 10.5h2.5v1.5a1.5 1.5 0 0 1-3 0v-2a1.5 1.5 0 0 1 2.6-1"/><path d="M14.5 10.5H17v1.5a1.5 1.5 0 0 1-3 0v-2a1.5 1.5 0 0 1 2.6-1"/>',
         autoLogin: '<circle cx="7.5" cy="15.5" r="4"/><path d="M10.5 12.5L20 3M16 7l3 3M14 9l2 2"/>',
         pwHide: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/><path d="M4 4l16 16"/>',
+        swOn: '<path d="M20.5 3.5l-1 4L11 16l-3-3 8.5-8.5z"/><path d="M6 12.5l5.5 5.5M8.75 15.25l-4 4"/><circle cx="3.8" cy="20.6" r="1.2"/>',
         guiAnim: '<path d="M5 19L15 9l2-2M13 5l1-2 1 2 2 1-2 1-1 2-1-2-2-1zM18 12l.7-1.3L20 10l-1.3-.7L18 8l-.7 1.3L16 10l1.3.7z"/>'
       };
       var DEF = '<path d="M12 3l8 4.5v9L12 21l-8-4.5v-9z"/><path d="M12 12l8-4.5M12 12v9M12 12L4 7.5"/>';
@@ -4074,6 +4112,80 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           if (!e.repeat) take();
         }, true);
         window.__tcScreenshot = take;
+        // ---- Record (Options > Record, then Done recording): the whole tab, so the menus, HUD and sound are in it ----
+        // The game asks through the tcrecact key ("start" / "stop"); we say what's happening in tcrec ("1" recording, "0" not).
+        // It costs nothing until you press Record.
+        var RSK = '_eaglercraft_1.12.';
+        var rget = function (k) { try { var v = localStorage.getItem(RSK + k); return v == null ? null : atob(v); } catch (e) { return null; } };
+        var rset = function (k, v) { try { if (v == null) localStorage.removeItem(RSK + k); else localStorage.setItem(RSK + k, btoa(v)); } catch (e) {} };
+        var rec = null;
+        rset('tcrec', '0'); rset('tcrecact', null);
+        var recType = function () {
+          // MP4 first (plays everywhere and the Chromebook's chip can encode it), then WebM
+          var c = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2', 'video/mp4', 'video/webm;codecs=h264,opus', 'video/webm;codecs=vp8,opus', 'video/webm'];
+          for (var i = 0; i < c.length; i++) { try { if (MediaRecorder.isTypeSupported(c[i])) return c[i]; } catch (e) {} }
+          return '';
+        };
+        var recPerm = function () {
+          return folder && folder.queryPermission ? folder.queryPermission({ mode: 'readwrite' }).then(function (p) {
+            return p === 'granted' ? p : folder.requestPermission({ mode: 'readwrite' });
+          }).catch(function () { return 'denied'; }) : Promise.resolve('none');
+        };
+        var recStart = function () {
+          if (rec) return;
+          if (typeof MediaRecorder !== 'function') { showPop('', 'Can’t record here', 'This browser can’t make videos', null); return; }
+          rec = { starting: true };
+          rset('tcrec', '1');
+          var md = navigator.mediaDevices;
+          var got = md && md.getDisplayMedia
+            ? md.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude' })
+            : (function () { // no tab recording in this browser: the game picture only, no sound
+                var c = gameCanvas();
+                return c && c.captureStream ? Promise.resolve(c.captureStream(30)) : Promise.reject(new Error('no capture'));
+              })();
+          got.then(function (stream) {
+            var type = recType(), mr, chunks = [];
+            try { mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 5000000 } : { videoBitsPerSecond: 5000000 }); }
+            catch (e) { mr = new MediaRecorder(stream); }
+            mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+            mr.onstop = function () {
+              try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+              var t = (mr.mimeType || type || 'video/webm').split(';')[0];
+              var blob = new Blob(chunks, { type: t }); chunks = [];
+              var name = fileName().replace(/\.png$/, /mp4/.test(t) ? '.mp4' : '.webm');
+              var perm = rec && rec.perm ? rec.perm : Promise.resolve('none');
+              rec = null; rset('tcrec', '0');
+              if (!blob.size) { showPop('', 'Recording was empty', 'Nothing to save', null); return; }
+              toFolder(blob, name, perm).then(function (where) {
+                showPop('', 'Recording saved', 'In ' + where + ' · ' + name, null);
+              }, function () {
+                download(blob, name);
+                showPop('', 'Recording saved', 'In Downloads · ' + name, null);
+              });
+            };
+            // Chrome's own "Stop sharing" button also ends it (and saves)
+            stream.getVideoTracks().forEach(function (tr) { tr.addEventListener('ended', function () { recStop(); }); });
+            rec = { mr: mr, stream: stream, at: Date.now() };
+            mr.start(1000);
+            showPop('', 'Recording', 'Options → Done recording saves it', null);
+          }, function (e) {
+            rec = null; rset('tcrec', '0');
+            var no = e && (e.name === 'NotAllowedError' || e.name === 'AbortError');
+            showPop('', no ? 'Recording cancelled' : 'Recording didn’t start', no ? 'Pick this tab to record it' : 'Try again', null);
+          });
+        };
+        var recStop = function () {
+          if (!rec || !rec.mr) return;
+          rec.perm = recPerm(); // asked now: the browser only allows it right after a click
+          try { if (rec.mr.state !== 'inactive') rec.mr.stop(); } catch (e) { rec = null; rset('tcrec', '0'); }
+        };
+        setInterval(function () {
+          var a = rget('tcrecact');
+          if (!a) return;
+          rset('tcrecact', null);
+          if (a === 'start') recStart(); else if (a === 'stop') recStop();
+        }, 200);
+        window.__tcRecord = function () { if (rec) recStop(); else recStart(); };
       } catch (e) { try { console.error('[TreasureClient] screenshots failed:', e); } catch (e2) {} }
     })();
     /* TC15 END */
@@ -4141,7 +4253,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       sl.addEventListener('input', function () {
         showVal();
         state[key] = parseInt(sl.value, 10); save();
-        if (key === 'hitAlpha' || key === 'entDist' || key === 'zoomLevel' || key === 'zoomSpeed' || key === 'lowFireH' || key === 'lowShieldA' || key === 'totemScale' || key === 'taSpeed' || key === 'agDelay' || key === 'sbScale' || key === 'boWidth' || key === 'boAlpha') writeModsToEngine(); // engine-backed sliders
+        if (key === 'hitAlpha' || key === 'entDist' || key === 'zoomLevel' || key === 'zoomSpeed' || key === 'lowFireH' || key === 'lowShieldA' || key === 'totemScale' || key === 'taSpeed' || key === 'agDelay' || key === 'sbScale' || key === 'boWidth' || key === 'boAlpha' || key === 'swWidth') writeModsToEngine(); // engine-backed sliders
         else if (key === 'resolutionScale') { dynScale = 100; applyResolutionScale(); }
         else applyHud();
       });
@@ -5047,6 +5159,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       try { localStorage.setItem('_eaglercraft_1.12.tctheme', btoa(t.id)); } catch (e) {}
       tcPushBg();
       if (root.__tcBgReseed) root.__tcBgReseed();
+      if (state.swOn && state.swColor === 'theme') { try { writeModsToEngine(); } catch (e) {} } // Sword Outline follows the theme colour
     }
     // the background picked for a theme (its own picture until you pick another)
     function tcBgId(t) {
