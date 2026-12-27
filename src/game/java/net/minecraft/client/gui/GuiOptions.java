@@ -97,7 +97,36 @@ public class GuiOptions extends GuiScreen {
 				I18n.format("options.resourcepack")));
 	/*	this.buttonList.add(new GuiButton(300, this.width / 2 + 5, this.height / 6 + 120 - 6, 150, 20,
 				I18n.format("options.misc"))); */
+		// Treasure Client: Record (the page records the tab; "Done recording" stops and saves the file)
+		this.buttonList.add(this.tcRecordButton = new GuiButton(130, this.width / 2 + 5, this.height / 6 + 120 - 6, 150, 20,
+				tcRecordLabel()));
 		this.buttonList.add(new GuiButton(200, this.width / 2 - 100, this.height / 6 + 168, I18n.format("gui.done")));
+	}
+
+	private GuiButton tcRecordButton;
+	private boolean tcRecordAsked;
+	private long tcRecordAskedAt;
+
+	/** Recording right now? (the page writes tcrec: "1" while recording) */
+	private static boolean tcRecording() {
+		byte[] b = EagRuntime.getStorage("tcrec");
+		return b != null && b.length > 0 && b[0] == '1';
+	}
+
+	private String tcRecordLabel() {
+		boolean on = tcRecording();
+		if (this.tcRecordAsked && EagRuntime.steadyTimeMillis() - this.tcRecordAskedAt < 1500L) {
+			return TextFormatting.GRAY + "Please wait...";
+		}
+		this.tcRecordAsked = false;
+		return on ? TextFormatting.RED + "Done recording" : "Record";
+	}
+
+	public void updateScreen() {
+		super.updateScreen();
+		if (this.tcRecordButton != null) {
+			this.tcRecordButton.displayString = tcRecordLabel();
+		}
 	}
 
 	public String getDifficultyText(EnumDifficulty p_175355_1_) {
@@ -163,6 +192,14 @@ public class GuiOptions extends GuiScreen {
 										new Object[0]) }))
 								.getFormattedText(),
 						109));
+			}
+
+			if (button.id == 130) {
+				// the page does the recording: it sees this key within a moment (the click still counts as yours)
+				EagRuntime.setStorage("tcrecact", (tcRecording() ? "stop" : "start").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+				this.tcRecordAsked = true;
+				this.tcRecordAskedAt = EagRuntime.steadyTimeMillis();
+				this.tcRecordButton.displayString = tcRecordLabel();
 			}
 
 			if (button.id == 110) {

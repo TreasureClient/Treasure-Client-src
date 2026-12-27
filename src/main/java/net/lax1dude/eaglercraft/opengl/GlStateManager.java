@@ -88,6 +88,11 @@ public class GlStateManager {
 
 	static boolean stateMaterial = false;
 	static boolean stateLighting = false;
+
+	// Treasure Client: lets Sword Outline put lighting back the way it was
+	public static boolean isLightingOn() {
+		return stateLighting;
+	}
 	static int stateLightsStackPointer = 0;
 	static final boolean[][] stateLightsEnabled = new boolean[4][8];
 	static final Vector4f[][] stateLightsStack = new Vector4f[4][8];

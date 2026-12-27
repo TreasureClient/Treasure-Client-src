@@ -476,10 +476,15 @@ public class ItemRenderer {
 				this.transformFirstPerson(enumhandside, p_187457_5_);
 			}
 
-			this.renderItemSide(p_187457_1_, p_187457_6_,
-					flag1 ? ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND
-							: ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND,
-					!flag1);
+			final ItemCameraTransforms.TransformType tcView = flag1 ? ItemCameraTransforms.TransformType.FIRST_PERSON_RIGHT_HAND
+					: ItemCameraTransforms.TransformType.FIRST_PERSON_LEFT_HAND;
+			if (net.minecraft.client.gui.TCPvpMods.swordOutlined(p_187457_6_)) {
+				final AbstractClientPlayer tcWho = p_187457_1_;
+				final ItemStack tcStack = p_187457_6_;
+				final boolean tcLeft = !flag1;
+				net.minecraft.client.gui.TCPvpMods.swordOutline(() -> this.renderItemSide(tcWho, tcStack, tcView, tcLeft));
+			}
+			this.renderItemSide(p_187457_1_, p_187457_6_, tcView, !flag1);
 		}
 
 		GlStateManager.popMatrix();

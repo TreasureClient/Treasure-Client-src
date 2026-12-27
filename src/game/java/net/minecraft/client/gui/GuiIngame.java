@@ -224,6 +224,23 @@ public class GuiIngame extends Gui {
 
 	private int tcPopFrame;
 
+	/**
+	 * Treasure Client: true while your own HUD layer is drawn into its cached image. The FPS / coordinates
+	 * lines (Video Settings) are then left out and drawn live by {@link #tcRenderDebugLive()}: only parts of
+	 * that image are pasted back, so cached they only showed when the HUD happened to be drawn directly.
+	 */
+	public static boolean tcDebugLive;
+
+	public void tcRenderDebugLive() {
+		GameSettings gs = this.mc.gameSettings;
+		if (gs.showDebugInfo || (!gs.hudFps && !gs.hudCoords)) {
+			return;
+		}
+		GlStateManager.enableBlend();
+		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+		this.overlayDebug.renderDebugInfo(this.mc.scaledResolution);
+	}
+
 	public long tcHudSignature() {
 		net.minecraft.client.entity.EntityPlayerSP p = this.mc.player;
 		GameSettings gs = this.mc.gameSettings;
@@ -516,7 +533,9 @@ public class GuiIngame extends Gui {
 		this.renderPotionEffects(scaledresolution);
 		net.minecraft.client.TCLagMonitor.hEffects += net.minecraft.client.TCLagMonitor.now() - tcE;
 
-		this.overlayDebug.renderDebugInfo(scaledresolution);
+		if (!tcDebugLive) {
+			this.overlayDebug.renderDebugInfo(scaledresolution);
+		}
 
 		if (this.recordPlayingUpFor > 0) {
 			float f2 = (float) this.recordPlayingUpFor - partialTicks;

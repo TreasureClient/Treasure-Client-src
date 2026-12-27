@@ -1056,8 +1056,13 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 							: net.minecraft.client.gui.TCHudCache.decideOwn(this.mc.ingameGUI, partialTicks, l, i1);
 					if (tcOwnMode == net.minecraft.client.gui.TCHudCache.REDRAW) {
 						long tcHud = net.minecraft.client.TCLagMonitor.now();
-						this.tcRenderLayer(this.tcOwnFramebuffer, net.minecraft.client.gui.GuiIngame.TC_OWN, l, i1,
-								partialTicks);
+						net.minecraft.client.gui.GuiIngame.tcDebugLive = true;
+						try {
+							this.tcRenderLayer(this.tcOwnFramebuffer, net.minecraft.client.gui.GuiIngame.TC_OWN, l, i1,
+									partialTicks);
+						} finally {
+							net.minecraft.client.gui.GuiIngame.tcDebugLive = false;
+						}
 						net.minecraft.client.TCLagMonitor.hLive += net.minecraft.client.TCLagMonitor.now() - tcHud;
 						net.minecraft.client.TCLagMonitor.add(net.minecraft.client.TCLagMonitor.HUD, tcHud);
 					}
@@ -1094,6 +1099,8 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 							if (g.tcOwnEffects > 0) {
 								this.tcPasteRect(this.tcOwnFramebuffer, l - 25 * g.tcOwnEffects - 2, 0, l, 54, l, i1);
 							}
+							// the FPS / coordinates lines from Video Settings: drawn live (left out of the image)
+							g.tcRenderDebugLive();
 						}
 						if (tcSrvMode == net.minecraft.client.gui.TCHudCache.DIRECT) {
 							this.tcDrawHudLayer(net.minecraft.client.gui.GuiIngame.TC_SERVER, l, i1, partialTicks);
