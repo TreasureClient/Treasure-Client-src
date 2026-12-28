@@ -789,6 +789,9 @@ public class PlatformInput {
 		"if(!a) return false;" +
 		"var tag = a.tagName;" +
 		"if(tag !== 'INPUT' && tag !== 'TEXTAREA' && !a.isContentEditable) return false;" +
+		"if(!a.getClientRects().length) return false;" + // hidden text box (menu closed): Firefox keeps it focused
+		"var g = document.getElementById('tc-gui');" +
+		"if(g && g.contains(a) && !g.classList.contains('open')) return false;" + // closed menu (only faded out)
 		"var r = document.getElementById('tc-root');" +
 		"return !!(r && r.contains(a));")
 	private static native boolean tcOverlayInputFocused();
