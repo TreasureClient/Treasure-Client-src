@@ -547,6 +547,7 @@ public class TreasureMods {
 			lowShield = false; lowShieldAmt = 0.30f;
 			smallTotem = false; totemScaleV = 0.40f;
 			TCPvpMods.reset();
+			TCHudStyles.reset();
 			net.minecraft.client.renderer.TCExtra.reset();
 			vs.clear();
 			leafCull = net.minecraft.block.TCLeafCulling.SOLID;
@@ -646,6 +647,7 @@ public class TreasureMods {
 				else if (k.equals("leafCull")) leafCull = net.minecraft.block.TCLeafCulling.parseMode(v);
 				else if (k.startsWith("vs")) vs.put(k, v);
 				else if (TCPvpMods.parse(k, v)) {} // Reach, Combo, Item Counter, Scoreboard, Block Outline
+				else if (TCHudStyles.parse(k, v)) {} // 1.7 hotbar, health and hunger styles
 				else net.minecraft.client.renderer.TCExtra.parse(k, v);
 				}
 			}

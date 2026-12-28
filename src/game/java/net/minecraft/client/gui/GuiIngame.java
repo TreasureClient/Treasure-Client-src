@@ -809,6 +809,10 @@ public class GuiIngame extends Gui {
 			int k = 91;
 			if (tcLayer != TC_OWN) {
 			this.zLevel = -90.0F;
+			if (TCHudStyles.hb != TCHudStyles.MC) { // Treasure Client 1.7: the hotbar style picked in your Look
+				TCHudStyles.drawHotbar(i, sr.getScaledHeight(), entityplayer.inventory.currentItem,
+						itemstack.func_190926_b() ? 0 : enumhandside == EnumHandSide.LEFT ? -1 : 1, sr.getScaleFactor());
+			} else {
 			this.drawTexturedModalRect(i - 91, sr.getScaledHeight() - 22, 0, 0, 182, 22);
 			this.drawTexturedModalRect(i - 91 - 1 + entityplayer.inventory.currentItem * 20,
 					sr.getScaledHeight() - 22 - 1, 0, 22, 24, 22);
@@ -819,6 +823,7 @@ public class GuiIngame extends Gui {
 				} else {
 					this.drawTexturedModalRect(i + 91, sr.getScaledHeight() - 23, 53, 22, 29, 24);
 				}
+			}
 			}
 
 			this.zLevel = f;
@@ -915,10 +920,15 @@ public class GuiIngame extends Gui {
 			int j = 182;
 			int k = (int) (this.mc.player.experience * 183.0F);
 			int l = scaledRes.getScaledHeight() - 32 + 3;
+			if (TCHudStyles.hb != TCHudStyles.MC) { // Treasure Client 1.7: XP bar to match the hotbar style
+				TCHudStyles.drawXp(x, l, this.mc.player.experience, scaledRes.getScaleFactor());
+				this.mc.getTextureManager().bindTexture(Gui.ICONS);
+			} else {
 			this.drawTexturedModalRect(x, l, 0, 64, 182, 5);
 
 			if (k > 0) {
 				this.drawTexturedModalRect(x, l, 0, 69, k, 5);
+			}
 			}
 		}
 
@@ -1197,6 +1207,17 @@ public class GuiIngame extends Gui {
 			int l2 = k1;
 			int i3 = entityplayer.getTotalArmorValue();
 			int j3 = -1;
+
+			if (TCHudStyles.hh != TCHudStyles.MC) { // Treasure Client 1.7: health and hunger style picked in your Look
+				Entity tcRide = entityplayer.getRidingEntity();
+				TCHudStyles.drawStats(this, entityplayer, scaledRes.getScaleFactor(), i, j, flag, k1, f, i3, k,
+						foodstats.getSaturationLevel(), tcRide == null || !(tcRide instanceof EntityLivingBase),
+						TreasureMods.saturationDisplay(),
+						entityplayer.isInsideOfMaterial(Material.WATER) ? this.mc.player.getAir() : -1, l, i1, j1,
+						this.updateCounter);
+				this.mc.getTextureManager().bindTexture(Gui.ICONS);
+				return;
+			}
 
 			if (entityplayer.isPotionActive(MobEffects.REGENERATION)) {
 				j3 = this.updateCounter % MathHelper.ceil(f + 5.0F);
