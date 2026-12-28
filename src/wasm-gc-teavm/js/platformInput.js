@@ -25,6 +25,11 @@ function tcOverlayInputFocused() {
 		if(!a) return false;
 		var tag = a.tagName;
 		if(tag !== "INPUT" && tag !== "TEXTAREA" && !a.isContentEditable) return false;
+		// a text box that is hidden now (the Mod Menu closed) doesn't count: Firefox keeps it focused,
+		// so the game's keys went to Firefox (its "/" Quick Find took the mouse away from the game)
+		if(!a.getClientRects().length) return false;
+		var g = document.getElementById("tc-gui");
+		if(g && g.contains(a) && !g.classList.contains("open")) return false; // closed menu (only faded out)
 		var r = document.getElementById("tc-root");
 		return !!(r && r.contains(a));
 	} catch(e) { return false; }

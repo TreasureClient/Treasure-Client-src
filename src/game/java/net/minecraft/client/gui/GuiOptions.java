@@ -97,7 +97,7 @@ public class GuiOptions extends GuiScreen {
 				I18n.format("options.resourcepack")));
 	/*	this.buttonList.add(new GuiButton(300, this.width / 2 + 5, this.height / 6 + 120 - 6, 150, 20,
 				I18n.format("options.misc"))); */
-		// Treasure Client: Record (the page records the tab; "Done recording" stops and saves the file)
+		// Treasure Client: Record (the page records the tab; "Stop recording" stops and saves the file)
 		this.buttonList.add(this.tcRecordButton = new GuiButton(130, this.width / 2 + 5, this.height / 6 + 120 - 6, 150, 20,
 				tcRecordLabel()));
 		this.buttonList.add(new GuiButton(200, this.width / 2 - 100, this.height / 6 + 168, I18n.format("gui.done")));
@@ -119,7 +119,7 @@ public class GuiOptions extends GuiScreen {
 			return TextFormatting.GRAY + "Please wait...";
 		}
 		this.tcRecordAsked = false;
-		return on ? TextFormatting.RED + "Done recording" : "Record";
+		return on ? TextFormatting.RED + "Stop recording" : "Record";
 	}
 
 	public void updateScreen() {

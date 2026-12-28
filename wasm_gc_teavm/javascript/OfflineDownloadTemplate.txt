@@ -4875,7 +4875,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           if (!e.repeat) take();
         }, true);
         window.__tcScreenshot = take;
-        // ---- Record (Options > Record, then Done recording): the whole tab, so the menus, HUD and sound are in it ----
+        // ---- Record (Options > Record, then Stop recording): the game picture and its sound, saved as a file ----
         // The game asks through the tcrecact key ("start" / "stop"); we say what's happening in tcrec ("1" recording, "0" not).
         // It costs nothing until you press Record.
         var RSK = '_eaglercraft_1.12.';
@@ -4894,53 +4894,89 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             return p === 'granted' ? p : folder.requestPermission({ mode: 'readwrite' });
           }).catch(function () { return 'denied'; }) : Promise.resolve('none');
         };
+        // Game sound for videos: every sound the game sends to the speakers is also sent to the
+        // recording while one is going (sounds are tracked until they finish, nothing else changes).
+        var recDest = null, toSpeakers = (typeof Set === 'function') ? new Set() : null;
+        try {
+          if (toSpeakers && typeof AudioNode === 'function' && !AudioNode.prototype.__tcRec) {
+            var oConnect = AudioNode.prototype.connect, oDisconnect = AudioNode.prototype.disconnect;
+            AudioNode.prototype.__tcRec = true;
+            AudioNode.prototype.connect = function (t) {
+              var r = oConnect.apply(this, arguments);
+              try {
+                if (t && typeof AudioDestinationNode === 'function' && t instanceof AudioDestinationNode) {
+                  toSpeakers.add(this);
+                  if (recDest && recDest.context === this.context) oConnect.call(this, recDest);
+                }
+              } catch (e) {}
+              return r;
+            };
+            AudioNode.prototype.disconnect = function (t) {
+              try {
+                if (arguments.length === 0 || (typeof AudioDestinationNode === 'function' && t instanceof AudioDestinationNode)) toSpeakers.delete(this);
+              } catch (e) {}
+              return oDisconnect.apply(this, arguments);
+            };
+          }
+        } catch (e) {}
+        var recAudio = function () {
+          // the sound of the game's audio context, or null (then the video has no sound)
+          if (!toSpeakers) return null;
+          var ctx = null;
+          toSpeakers.forEach(function (n) { if (!ctx) ctx = n.context; });
+          if (!ctx || !ctx.createMediaStreamDestination) return null;
+          try {
+            recDest = ctx.createMediaStreamDestination();
+            toSpeakers.forEach(function (n) { try { if (n.context === ctx) n.connect(recDest); } catch (e) {} });
+            return recDest.stream;
+          } catch (e) { recDest = null; return null; }
+        };
+        var recAudioOff = function () {
+          var d = recDest; recDest = null;
+          if (!d || !toSpeakers) return;
+          toSpeakers.forEach(function (n) { try { n.disconnect(d); } catch (e) {} });
+        };
         var recStart = function () {
           if (rec) return;
-          if (typeof MediaRecorder !== 'function') { showPop('', 'Can’t record here', 'This browser can’t make videos', null); return; }
-          rec = { starting: true };
-          rset('tcrec', '1');
-          var md = navigator.mediaDevices;
-          var got = md && md.getDisplayMedia
-            ? md.getDisplayMedia({ video: { frameRate: 30 }, audio: true, preferCurrentTab: true, selfBrowserSurface: 'include', surfaceSwitching: 'exclude', systemAudio: 'exclude' })
-            : (function () { // no tab recording in this browser: the game picture only, no sound
-                var c = gameCanvas();
-                return c && c.captureStream ? Promise.resolve(c.captureStream(30)) : Promise.reject(new Error('no capture'));
-              })();
-          got.then(function (stream) {
-            var type = recType(), mr, chunks = [];
-            try { mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 5000000 } : { videoBitsPerSecond: 5000000 }); }
-            catch (e) { mr = new MediaRecorder(stream); }
-            mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
-            mr.onstop = function () {
-              try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
-              var t = (mr.mimeType || type || 'video/webm').split(';')[0];
-              var blob = new Blob(chunks, { type: t }); chunks = [];
-              var name = fileName().replace(/\.png$/, /mp4/.test(t) ? '.mp4' : '.webm');
-              var perm = rec && rec.perm ? rec.perm : Promise.resolve('none');
-              rec = null; rset('tcrec', '0');
-              if (!blob.size) { showPop('', 'Recording was empty', 'Nothing to save', null); return; }
-              toFolder(blob, name, perm).then(function (where) {
-                showPop('', 'Recording saved', 'In ' + where + ' · ' + name, null);
-              }, function () {
-                download(blob, name);
-                showPop('', 'Recording saved', 'In Downloads · ' + name, null);
-              });
-            };
-            // Chrome's own "Stop sharing" button also ends it (and saves)
-            stream.getVideoTracks().forEach(function (tr) { tr.addEventListener('ended', function () { recStop(); }); });
-            rec = { mr: mr, stream: stream, at: Date.now() };
-            mr.start(1000);
-            showPop('', 'Recording', 'Options → Done recording saves it', null);
-          }, function (e) {
+          var c = gameCanvas();
+          if (typeof MediaRecorder !== 'function' || !c || !c.captureStream) { showPop('', 'Can’t record here', 'This browser can’t make videos', null); return; }
+          var stream;
+          try {
+            // the game's own picture: no "share this tab" question, and it starts right away
+            stream = c.captureStream(30);
+            var snd = recAudio();
+            if (snd) snd.getAudioTracks().forEach(function (t) { stream.addTrack(t); });
+          } catch (e) { recAudioOff(); showPop('', 'Recording didn’t start', 'Try again', null); return; }
+          var type = recType(), mr, chunks = [];
+          try { mr = new MediaRecorder(stream, type ? { mimeType: type, videoBitsPerSecond: 5000000 } : { videoBitsPerSecond: 5000000 }); }
+          catch (e) { try { mr = new MediaRecorder(stream); } catch (e2) { recAudioOff(); showPop('', 'Recording didn’t start', 'Try again', null); return; } }
+          mr.ondataavailable = function (ev) { if (ev.data && ev.data.size) chunks.push(ev.data); };
+          mr.onstop = function () {
+            recAudioOff();
+            try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {}
+            var t = (mr.mimeType || type || 'video/webm').split(';')[0];
+            var blob = new Blob(chunks, { type: t }); chunks = [];
+            var name = fileName().replace(/\.png$/, /mp4/.test(t) ? '.mp4' : '.webm');
+            var perm = rec && rec.perm ? rec.perm : Promise.resolve('none');
             rec = null; rset('tcrec', '0');
-            var no = e && (e.name === 'NotAllowedError' || e.name === 'AbortError');
-            showPop('', no ? 'Recording cancelled' : 'Recording didn’t start', no ? 'Pick this tab to record it' : 'Try again', null);
-          });
+            if (!blob.size) { showPop('', 'Recording was empty', 'Nothing to save', null); return; }
+            toFolder(blob, name, perm).then(function (where) {
+              showPop('', 'Recording saved', 'In ' + where + ' · ' + name, null);
+            }, function () {
+              download(blob, name);
+              showPop('', 'Recording saved', 'In Downloads · ' + name, null);
+            });
+          };
+          rec = { mr: mr, stream: stream, at: Date.now() };
+          rset('tcrec', '1');
+          try { mr.start(1000); } catch (e) { rec = null; rset('tcrec', '0'); recAudioOff(); showPop('', 'Recording didn’t start', 'Try again', null); return; }
+          showPop('', 'Recording', 'Options → Stop recording saves it', null);
         };
         var recStop = function () {
           if (!rec || !rec.mr) return;
-          rec.perm = recPerm(); // asked now: the browser only allows it right after a click
-          try { if (rec.mr.state !== 'inactive') rec.mr.stop(); } catch (e) { rec = null; rset('tcrec', '0'); }
+          rset('tcrec', '0'); // the button says Record again right away; the video saves in a moment
+          rec.perm = recPerm();
+          try { if (rec.mr.state !== 'inactive') rec.mr.stop(); else { rec = null; recAudioOff(); } } catch (e) { rec = null; recAudioOff(); }
         };
         setInterval(function () {
           var a = rget('tcrecact');
