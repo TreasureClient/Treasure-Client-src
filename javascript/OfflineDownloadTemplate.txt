@@ -3945,6 +3945,613 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
     })();
     /* TC15 END */
 
+    /* ===== TCLOOKS: Visuals as Looks (1.7). A Look is a saved set of visuals: animations, sword and block
+       outlines, sky, hotbar, health and hunger. The Visuals view shows the Looks like Themes (click = use it,
+       gear or right-click = edit it, the black + card = make a new one). The editor has the options on the
+       left and a live first-person picture on the right (pick the place, press Swing to see the animation).
+       Everything here is drawn by the page itself; nothing runs while the editor is closed. ===== */
+    (function () {
+      try {
+        var tcgui = $('#tc-gui'), panels = $('#tc-body .tc-panels') || $('.tc-panels');
+        if (!tcgui || !panels || document.getElementById('tc-looks')) return;
+        var LKEY = 'treasureClient.looks';
+        var DEF = { tAnim: false, taStyle: 'treasure', taSpeed: 100, taParticles: 'treasure', taPunch: true, taDraw: true, taSway: true,
+          taBlockHit: true, taEat: true, taThrow: true, taTotemFx: true, taHitFx: true,
+          swOn: false, swColor: 'theme', swWidth: 2, swAxes: false,
+          boOn: false, boColor: 'black', boWidth: 2, boAlpha: 40, boFill: false, boGlow: false, boPulse: false,
+          skyStyle: 'normal', hbStyle: 'normal', hbColor: 'theme', hhStyle: 'normal' };
+        var KEYS = Object.keys(DEF);
+        var mk = function (o) { var s = {}, k; for (k in DEF) s[k] = DEF[k]; if (o) for (k in o) if (Object.prototype.hasOwnProperty.call(DEF, k)) s[k] = o[k]; return s; };
+        var PRESETS = [
+          { id: 'p-classic', name: 'Classic', place: 'forest', preset: true, s: mk({}) },
+          { id: 'p-treasure', name: 'Treasure', place: 'forest', preset: true, s: mk({ tAnim: true, taStyle: 'treasure', taParticles: 'treasure', swOn: true, swColor: 'theme',
+            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'glass', hbColor: 'theme', hhStyle: 'treasure' }) },
+          { id: 'p-frost', name: 'Frost', place: 'snowy', preset: true, s: mk({ tAnim: true, taStyle: 'smooth', taParticles: 'frost', swOn: true, swColor: 'cyan',
+            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'glass', hbColor: 'cyan', hhStyle: 'slim' }) },
+          { id: 'p-ember', name: 'Ember', place: 'savanna', preset: true, s: mk({ tAnim: true, taStyle: 'slash', taParticles: 'ember', swOn: true, swColor: 'orange', swWidth: 3,
+            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'glow', hbColor: 'orange', hhStyle: 'treasure' }) }
+        ];
+        var SWP = [['theme', null], ['white', '#ffffff'], ['red', '#ff4a4a'], ['orange', '#ff8a3c'], ['yellow', '#ffe066'], ['green', '#5bea6b'],
+          ['cyan', '#45e3e3'], ['blue', '#4a8cff'], ['purple', '#9a6bff'], ['pink', '#ff6fa8']];
+        var BOP = [['black', '#000000'], ['white', '#ffffff'], ['red', '#ff3333'], ['orange', '#ff8800'], ['yellow', '#ffee00'], ['green', '#33ff66'],
+          ['cyan', '#00ffff'], ['blue', '#3377ff'], ['purple', '#aa44ff'], ['pink', '#ff55cc']];
+        var PLACES = [['forest', 'Forest'], ['plains', 'Plains'], ['savanna', 'Savanna'], ['snowy', 'Snowy Taiga'], ['desert', 'Desert'], ['cherry', 'Cherry Grove']];
+        var SECTIONS = [
+          { t: 'Animations', rows: [
+            { k: 'tAnim', type: 'tog', main: true, l: 'Treasure Animations', d: 'Our own swing styles, hit punch, draw twirl and sparkles' },
+            { k: 'taStyle', type: 'seg', l: 'Swing style', need: 'tAnim', o: [['treasure', 'Treasure'], ['slash', 'Slash'], ['spin', 'Spin'], ['smooth', 'Smooth']] },
+            { k: 'taSpeed', type: 'range', l: 'Swing speed (100 = normal)', need: 'tAnim', min: 50, max: 200, step: 10 },
+            { k: 'taParticles', type: 'seg', l: 'Particles', need: 'tAnim', o: [['off', 'Off'], ['treasure', 'Treasure'], ['rainbow', 'Rainbow'], ['frost', 'Frost'], ['ember', 'Ember']] },
+            { k: 'taHitFx', type: 'tog', l: 'Hit sparkles', need: 'tAnim' },
+            { k: 'taPunch', type: 'tog', l: 'Hit punch', need: 'tAnim' },
+            { k: 'taDraw', type: 'tog', l: 'Draw twirl', need: 'tAnim' },
+            { k: 'taSway', type: 'tog', l: 'Sway when you turn', need: 'tAnim' },
+            { k: 'taBlockHit', type: 'tog', l: 'Block-hit bounce', need: 'tAnim' },
+            { k: 'taEat', type: 'tog', l: 'Eating and drinking', need: 'tAnim' },
+            { k: 'taThrow', type: 'tog', l: 'Throwing', need: 'tAnim' },
+            { k: 'taTotemFx', type: 'tog', l: 'Totem pops', need: 'tAnim' }] },
+          { t: 'Combat', rows: [
+            { k: 'swOn', type: 'tog', main: true, l: 'Sword Outline', d: 'A coloured outline around the sword in your hand' },
+            { k: 'swColor', type: 'col', l: 'Colour', need: 'swOn', pal: SWP },
+            { k: 'swWidth', type: 'range', l: 'Thickness', need: 'swOn', min: 1, max: 4, step: 1 },
+            { k: 'swAxes', type: 'tog', l: 'Axes and maces too', need: 'swOn' }] },
+          { t: 'World', rows: [
+            { k: 'boOn', type: 'tog', main: true, l: 'Block Outline', d: 'The box around the block you look at' },
+            { k: 'boColor', type: 'col', l: 'Colour', need: 'boOn', pal: BOP },
+            { k: 'boWidth', type: 'range', l: 'Thickness', need: 'boOn', min: 1, max: 6, step: 1 },
+            { k: 'boAlpha', type: 'range', l: 'Opacity', need: 'boOn', min: 10, max: 100, step: 5 },
+            { k: 'boFill', type: 'tog', l: 'Fill the sides', need: 'boOn' },
+            { k: 'boGlow', type: 'tog', l: 'Soft glow', need: 'boOn' },
+            { k: 'boPulse', type: 'tog', l: 'Pulse gently', need: 'boOn' },
+            { k: 'skyStyle', type: 'seg', main: true, soon: true, l: 'Sky', o: [['normal', 'Minecraft'], ['golden', 'Golden Hour'], ['aurora', 'Aurora'], ['dusk', 'Twilight'], ['dream', 'Dreamy']] }] },
+          { t: 'Screen', rows: [
+            { k: 'hbStyle', type: 'seg', main: true, soon: true, l: 'Hotbar', o: [['normal', 'Minecraft'], ['glass', 'Glass'], ['round', 'Rounded'], ['glow', 'Glow']] },
+            { k: 'hbColor', type: 'col', l: 'Hotbar colour', need: function (s) { return s.hbStyle !== 'normal'; }, pal: SWP },
+            { k: 'hhStyle', type: 'seg', main: true, soon: true, l: 'Health and hunger', o: [['normal', 'Minecraft'], ['treasure', 'Treasure'], ['slim', 'Slim bars']] }] }
+        ];
+
+        // ---- the Looks you made (the presets are built in) ----
+        var loadMine = function () {
+          try { var a = JSON.parse(localStorage.getItem(LKEY)); if (!Array.isArray(a)) return [];
+            return a.filter(function (l) { return l && l.id && l.s; }).map(function (l) { return { id: String(l.id), name: String(l.name || 'My Look').slice(0, 24), place: l.place || 'forest', s: mk(l.s) }; });
+          } catch (e) { return []; }
+        };
+        var mine = loadMine();
+        var saveMine = function () { try { localStorage.setItem(LKEY, JSON.stringify(mine)); } catch (e) {} };
+        var allLooks = function () { return PRESETS.concat(mine); };
+
+        // ---- colours ----
+        var accent = function () {
+          try { var v = getComputedStyle(document.getElementById('tc-root') || document.documentElement).getPropertyValue('--a-1').trim(); if (v) return v; } catch (e) {}
+          return '#ffd76b';
+        };
+        var hue = function (t, off) { return 'hsl(' + Math.round(((t * 90 + (off || 0)) % 360 + 360) % 360) + ',95%,62%)'; };
+        var colOf = function (pal, v, t, acc) {
+          if (v === 'theme') return acc; if (v === 'rainbow') return hue(t);
+          if (/^#[0-9a-f]{6}$/i.test(String(v))) return v;
+          for (var i = 0; i < pal.length; i++) if (pal[i][0] === v) return pal[i][1] || acc;
+          return pal[0][1] || acc;
+        };
+        var rgba = function (c, a, ctx) { // any CSS colour with an alpha
+          ctx.save(); ctx.fillStyle = c; var s = ctx.fillStyle; ctx.restore();
+          if (s.charAt(0) === '#') { var n = parseInt(s.slice(1), 16); return 'rgba(' + (n >> 16 & 255) + ',' + (n >> 8 & 255) + ',' + (n & 255) + ',' + a + ')'; }
+          return s.replace(/^rgba?\(([^)]*?)(,\s*[\d.]+)?\)$/, function (m, p) { var q = p.split(','); return 'rgba(' + q[0] + ',' + q[1] + ',' + q[2] + ',' + a + ')'; });
+        };
+        var rng = function (seed) { var a = seed >>> 0; return function () { a = (a + 0x6D2B79F5) >>> 0; var t = Math.imul(a ^ (a >>> 15), 1 | a);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; };
+        var mixHex = function (a, b, f) {
+          var pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16);
+          var r = Math.round((pa >> 16 & 255) * (1 - f) + (pb >> 16 & 255) * f), g = Math.round((pa >> 8 & 255) * (1 - f) + (pb >> 8 & 255) * f), bl = Math.round((pa & 255) * (1 - f) + (pb & 255) * f);
+          return '#' + ((1 << 24) | (r << 16) | (g << 8) | bl).toString(16).slice(1);
+        };
+        var shade = function (hex, f) { return f < 0 ? mixHex(hex, '#000000', -f) : mixHex(hex, '#ffffff', f); };
+
+        // ---- the first-person picture ----
+        var BIO = {
+          forest: { g1: '#5d9b3a', g2: '#3c7428', far: '#4c7a48', leaf: ['#3b7a2a', '#2f6a22', '#4a8a34'], trunk: '#6b4f2e', tree: 'oak', count: 26 },
+          plains: { g1: '#7cb84c', g2: '#5a9436', far: '#7aa66a', leaf: ['#4f9a36', '#3f8a2a', '#5aa83c'], trunk: '#6b4f2e', tree: 'oak', count: 7, flowers: true },
+          savanna: { g1: '#b4a84c', g2: '#94883a', far: '#a79c5c', leaf: ['#7a902e', '#6a8026', '#86a034'], trunk: '#8a6c4c', tree: 'acacia', count: 8 },
+          snowy: { g1: '#eef3f7', g2: '#cfdbe5', far: '#9db2c0', leaf: ['#2f5a44', '#274d3a', '#386650'], trunk: '#4f3a26', tree: 'spruce', count: 22, snow: true },
+          desert: { g1: '#e9d59b', g2: '#d3bb7c', far: '#d8c28c', leaf: ['#4e8a3a', '#3f7a2e', '#5c9a46'], trunk: '#4e8a3a', tree: 'cactus', count: 6 },
+          cherry: { g1: '#8fca6a', g2: '#6aa94e', far: '#c7a2b7', leaf: ['#f4a9c8', '#ec92ba', '#f8c3da'], trunk: '#4a3040', tree: 'cherry', count: 18, petals: true }
+        };
+        var skyStops = function (st, place) {
+          if (st === 'golden') return ['#34498f', '#e48d68', '#ffd47c'];
+          if (st === 'aurora') return ['#040b20', '#0a1e3e', '#173f66'];
+          if (st === 'dusk') return ['#191343', '#673d8c', '#ef8a79'];
+          if (st === 'dream') return ['#9dbcff', '#d6c3ff', '#ffc8e7'];
+          if (place === 'desert') return ['#78acef', '#a8ccf1', '#e5e1c7'];
+          if (place === 'snowy') return ['#8db0de', '#b8cfeb', '#e1ebf5'];
+          if (place === 'savanna') return ['#6ea3eb', '#9ec2ef', '#d5e1e7'];
+          return ['#5d96ef', '#8eb7f4', '#c3dbfa'];
+        };
+        var cache = {};
+        var layer = function (key, W, H, fn) {
+          var c = cache[key]; if (c && c.width === W) return c;
+          c = document.createElement('canvas'); c.width = W; c.height = H; fn(c.getContext('2d'), W, H); cache[key] = c;
+          var ks = Object.keys(cache); if (ks.length > 24) delete cache[ks[0]];
+          return c;
+        };
+        var HY = 0.62; // horizon (you look a little up, so most of the picture is sky)
+        var drawSky = function (x, W, H, st, place) {
+          var s = skyStops(st, place), hy = H * HY, g = x.createLinearGradient(0, 0, 0, hy);
+          g.addColorStop(0, s[0]); g.addColorStop(0.55, s[1]); g.addColorStop(1, s[2]);
+          x.fillStyle = g; x.fillRect(0, 0, W, hy + 2);
+          var r = rng(7), i;
+          if (st === 'aurora' || st === 'dusk') {
+            for (i = 0; i < 90; i++) { var sx = r() * W, sy = r() * hy * 0.8, sz = r() < 0.15 ? 2 : 1; x.fillStyle = 'rgba(255,255,255,' + (0.35 + r() * 0.6) + ')'; x.fillRect(sx, sy, sz * W / 640, sz * W / 640); }
+          }
+          var u = W / 640;
+          if (st === 'normal' || st === 'dream') { // a square sun with a soft glow
+            var sx2 = W * 0.74, sy2 = H * 0.15, ss = 34 * u, gg = x.createRadialGradient(sx2, sy2, 0, sx2, sy2, ss * 2.4);
+            gg.addColorStop(0, 'rgba(255,250,215,0.75)'); gg.addColorStop(1, 'rgba(255,250,215,0)'); x.fillStyle = gg; x.fillRect(sx2 - ss * 3, sy2 - ss * 3, ss * 6, ss * 6);
+            x.fillStyle = st === 'dream' ? '#fff3c9' : '#fff7d6'; x.fillRect(sx2 - ss / 2, sy2 - ss / 2, ss, ss);
+          } else if (st === 'golden') { // a big low sun
+            var gx = W * 0.70, gy = hy - H * 0.05, gs = 52 * u, g2 = x.createRadialGradient(gx, gy, 0, gx, gy, gs * 3);
+            g2.addColorStop(0, 'rgba(255,214,120,0.9)'); g2.addColorStop(0.4, 'rgba(255,170,90,0.35)'); g2.addColorStop(1, 'rgba(255,150,80,0)');
+            x.fillStyle = g2; x.fillRect(gx - gs * 3, gy - gs * 3, gs * 6, gs * 6); x.fillStyle = '#ffe9a8'; x.fillRect(gx - gs / 2, gy - gs / 2, gs, gs);
+          } else if (st === 'dusk') { // the moon
+            x.fillStyle = '#efeaff'; x.fillRect(W * 0.2, H * 0.12, 26 * u, 26 * u); x.fillStyle = 'rgba(190,180,230,0.9)'; x.fillRect(W * 0.2 + 6 * u, H * 0.12 + 8 * u, 8 * u, 6 * u);
+          }
+          if (st !== 'aurora') { // blocky clouds
+            var cc = st === 'golden' ? 'rgba(255,216,178,0.85)' : st === 'dusk' ? 'rgba(170,130,200,0.45)' : st === 'dream' ? 'rgba(255,240,252,0.92)' : 'rgba(255,255,255,0.88)';
+            x.fillStyle = cc;
+            for (i = 0; i < 7; i++) {
+              var cx = r() * W, cy = H * (0.06 + r() * 0.3), cw = (60 + r() * 90) * u, ch = (10 + r() * 8) * u;
+              x.fillRect(cx, cy, cw, ch); x.fillRect(cx + cw * 0.2, cy - ch * 0.7, cw * 0.5, ch * 0.8);
+            }
+          }
+        };
+        var pixBlock = function (x, bx, by, bs, base, r, kind) { // one block face, 8x8 "pixels"
+          var p = bs / 8, i, j;
+          for (i = 0; i < 8; i++) for (j = 0; j < 8; j++) {
+            var c = base, v = r();
+            if (kind === 'log') c = shade(base, (j % 3 === 0 ? -0.18 : 0) + (v - 0.5) * 0.12);
+            else if (kind === 'leaf') { if (v < 0.12) c = shade(base, -0.35); else c = shade(base, (v - 0.5) * 0.25); }
+            else if (kind === 'cactus') c = shade(base, (i === 0 || i === 7 ? -0.2 : 0) + (j % 4 === 1 ? -0.12 : 0) + (v - 0.5) * 0.06);
+            else c = shade(base, (v - 0.5) * 0.14);
+            x.fillStyle = c; x.fillRect(bx + i * p, by + j * p, Math.ceil(p), Math.ceil(p));
+          }
+          if (kind === 'cactus') { x.fillStyle = 'rgba(20,40,10,0.7)'; for (i = 0; i < 4; i++) x.fillRect(bx + (r() < 0.5 ? 0 : bs - p), by + r() * bs, p, p); }
+        };
+        var TGT = function (W, H) { var bs = Math.round(W * 0.12); return { bs: bs, x: Math.round(W / 2 - bs / 2), y: Math.round(H / 2 - bs / 2) }; };
+        var drawWorld = function (x, W, H, place, st) {
+          var B = BIO[place] || BIO.forest, hy = H * HY, u = W / 640, r = rng(place.length * 977 + 13), i, k;
+          var hz = skyStops(st, place)[2];
+          // far hills, hazy
+          x.fillStyle = mixHex(B.far, hz, 0.45);
+          x.beginPath(); x.moveTo(0, hy);
+          for (i = 0; i <= 32; i++) { var hx = i / 32 * W; x.lineTo(hx, hy - (Math.sin(i * 0.7 + place.length) * 0.5 + 0.5) * H * 0.05 - H * 0.01); }
+          x.lineTo(W, hy + 2); x.lineTo(0, hy + 2); x.fill();
+          // trees in two layers (far = hazy and small, mid = bigger)
+          var tree = function (tx, ty, sz, haze) {
+            var lf = mixHex(B.leaf[Math.floor(r() * B.leaf.length)], hz, haze), tr = mixHex(B.trunk, hz, haze);
+            if (B.tree === 'cactus') { x.fillStyle = lf; x.fillRect(tx - sz * 0.12, ty - sz * 0.9, sz * 0.24, sz * 0.9); if (r() < 0.6) { x.fillRect(tx + sz * 0.12, ty - sz * 0.6, sz * 0.18, sz * 0.1); x.fillRect(tx + sz * 0.22, ty - sz * 0.8, sz * 0.1, sz * 0.3); } return; }
+            x.fillStyle = tr; x.fillRect(tx - sz * 0.08, ty - sz * 0.7, sz * 0.16, sz * 0.7);
+            x.fillStyle = lf;
+            if (B.tree === 'spruce') { for (k = 0; k < 4; k++) { var w = sz * (0.25 + k * 0.17); x.fillRect(tx - w / 2, ty - sz * (1.45 - k * 0.24), w, sz * 0.22); } if (B.snow) { x.fillStyle = mixHex('#ffffff', hz, haze * 0.5); x.fillRect(tx - sz * 0.12, ty - sz * 1.48, sz * 0.24, sz * 0.05); } }
+            else if (B.tree === 'acacia') { x.fillRect(tx - sz * 0.6, ty - sz * 1.0, sz * 1.2, sz * 0.18); x.fillRect(tx - sz * 0.35, ty - sz * 1.12, sz * 0.7, sz * 0.14); }
+            else { x.fillRect(tx - sz * 0.42, ty - sz * 1.15, sz * 0.84, sz * 0.5); x.fillRect(tx - sz * 0.26, ty - sz * 1.35, sz * 0.52, sz * 0.25); }
+          };
+          for (i = 0; i < B.count; i++) tree(r() * W, hy + 1, (16 + r() * 10) * u, 0.5);
+          for (i = 0; i < Math.ceil(B.count / 2.5); i++) { var tx2 = r() * W; if (Math.abs(tx2 - W / 2) < W * 0.12) continue; tree(tx2, hy + H * 0.05, (34 + r() * 18) * u, 0.18); }
+          // the ground
+          var g = x.createLinearGradient(0, hy, 0, H); g.addColorStop(0, B.g1); g.addColorStop(1, B.g2);
+          x.fillStyle = g; x.fillRect(0, hy, W, H - hy);
+          var gp = 9 * u;
+          for (i = 0; i < 520; i++) {
+            var px = r() * W, py = hy + Math.pow(r(), 0.8) * (H - hy), sc = 0.4 + (py - hy) / (H - hy) * 1.2;
+            x.fillStyle = shade(r() < 0.5 ? B.g1 : B.g2, (r() - 0.5) * 0.22); x.fillRect(px, py, gp * sc, gp * sc * 0.6);
+          }
+          if (B.flowers) for (i = 0; i < 40; i++) { x.fillStyle = r() < 0.5 ? '#ff4d4d' : '#ffe14d'; var fy = hy + r() * (H - hy); x.fillRect(r() * W, fy, 3 * u, 3 * u); }
+          if (place === 'desert') { x.strokeStyle = 'rgba(160,130,70,0.25)'; x.lineWidth = 2 * u; for (i = 0; i < 6; i++) { var dy = hy + (i + 1) * (H - hy) / 7; x.beginPath(); x.moveTo(0, dy); x.quadraticCurveTo(W / 2, dy - 10 * u, W, dy + 4 * u); x.stroke(); } }
+          // the near tree (or cactus): the block in the middle is the one you're looking at
+          var T = TGT(W, H), bs = T.bs, base = H * 0.9, y;
+          if (place === 'forest' || place === 'snowy' || place === 'cherry') {
+            var sideLog = place === 'snowy' ? '#4f3a26' : place === 'cherry' ? '#4f3242' : '#6e5232';
+            [[-0.55, 0.78], [W / bs - 0.45, 0.74]].forEach(function (st2, n) {
+              var sx = Math.round(st2[0] * bs), sb = H * (0.84 + n * 0.03), sbs = Math.round(bs * 1.15);
+              for (y = sb - sbs; y > -sbs; y -= sbs) pixBlock(x, sx, y, sbs, sideLog, r, 'log');
+              for (var q = -1; q <= 1; q++) for (var q2 = 0; q2 < (place === 'snowy' ? 1 : 2); q2++) pixBlock(x, sx + q * sbs, -sbs * 0.5 + q2 * sbs * 0.9, sbs, B.leaf[(q + q2 + 3) % B.leaf.length], r, 'leaf');
+            });
+          }
+          if (B.tree === 'cactus') {
+            for (y = T.y; y < base; y += bs) pixBlock(x, T.x, y, bs, '#4e8a3a', r, 'cactus');
+          } else {
+            var logC = B.tree === 'spruce' ? '#4f3a26' : B.tree === 'acacia' ? '#7b6a5a' : B.tree === 'cherry' ? '#4f3242' : '#6e5232';
+            for (y = T.y; y < base; y += bs) pixBlock(x, T.x, y, bs, logC, r, 'log');
+            for (y = T.y - bs; y > -bs; y -= bs) pixBlock(x, T.x, y, bs, logC, r, 'log');
+            // leaves at the top of the picture
+            var lw = B.tree === 'acacia' ? 3 : B.tree === 'spruce' ? 1 : 2, top = 1;
+            for (var ly = 0; ly < top; ly++) for (var lx = -lw; lx <= lw; lx++) {
+              if (B.tree === 'spruce' && Math.abs(lx) > ly + 1) continue;
+              pixBlock(x, T.x + lx * bs, -bs * 0.35 + ly * bs - (B.tree === 'acacia' ? bs * 0.3 : 0), bs, B.leaf[(lx + 9 + ly) % B.leaf.length], r, 'leaf');
+            }
+          }
+          // a bit of shade under the near block column
+          x.fillStyle = 'rgba(0,0,0,0.18)'; x.fillRect(T.x - bs * 0.2, base - 3 * u, bs * 1.4, 6 * u);
+        };
+        // the sword: our own pixel art, made here (tip top-left, handle bottom-right)
+        var SWORD = null;
+        var swordSprite = function () {
+          if (SWORD) return SWORD;
+          var n = 20, m = [], i, j, put = function (x, y, v) { if (x >= 0 && y >= 0 && x < n && y < n && (!m[y][x] || v !== 'O')) m[y][x] = v; };
+          for (j = 0; j < n; j++) { m[j] = []; for (i = 0; i < n; i++) m[j][i] = ''; }
+          for (var k = 0; k <= 11; k++) { var cx = 12 - k, cy = 12 - k; put(cx, cy, 'B'); if (k < 11) { put(cx - 1, cy, 'L'); put(cx, cy - 1, 'D'); } }
+          for (j = -3; j <= 3; j++) put(13 + j, 13 - j, 'G');
+          for (k = 1; k <= 4; k++) put(13 + k, 13 + k, 'H');
+          put(18, 18, 'P'); put(19, 18, 'P'); put(18, 19, 'P');
+          var filled = function (x, y) { return x >= 0 && y >= 0 && x < n && y < n && m[y][x] && m[y][x] !== 'O'; };
+          for (j = 0; j < n; j++) for (i = 0; i < n; i++) if (!m[j][i] && (filled(i - 1, j) || filled(i + 1, j) || filled(i, j - 1) || filled(i, j + 1))) m[j][i] = 'O';
+          var C = { B: '#46d8cb', L: '#b8fff5', D: '#249a90', G: '#f2c14e', H: '#6b4423', P: '#f2c14e', O: '#0d2423' };
+          var c = document.createElement('canvas'); c.width = n; c.height = n; var x = c.getContext('2d');
+          for (j = 0; j < n; j++) for (i = 0; i < n; i++) if (m[j][i]) { x.fillStyle = C[m[j][i]]; x.fillRect(i, j, 1, 1); }
+          SWORD = c; return c;
+        };
+        var tintCv = document.createElement('canvas');
+        var tinted = function (col) {
+          var s = swordSprite(); tintCv.width = s.width; tintCv.height = s.height;
+          var x = tintCv.getContext('2d'); x.clearRect(0, 0, s.width, s.height); x.drawImage(s, 0, 0);
+          x.globalCompositeOperation = 'source-in'; x.fillStyle = col; x.fillRect(0, 0, s.width, s.height); x.globalCompositeOperation = 'source-over';
+          return tintCv;
+        };
+        var HEART = ['.OO...OO.', 'OrrO.OrrO', 'OrwrOrrrO', 'OrrrrrrrO', 'OrrrrrrrO', '.OrrrrrO.', '..OrrrO..', '...OrO...', '....O....'];
+        var FOOD = ['....OOO..', '...OmmmO.', '..OmmwmmO', '..OmmmmmO', '..OmmmmO.', '.OOmmmO..', 'ObwOOO...', 'ObbO.....', '.OO......'];
+        var mask = function (x, rows, px, py, p, cmap) {
+          for (var j = 0; j < rows.length; j++) for (var i = 0; i < rows[j].length; i++) { var ch = rows[j].charAt(i); if (ch === '.') continue; x.fillStyle = cmap[ch]; x.fillRect(px + i * p, py + j * p, Math.ceil(p), Math.ceil(p)); }
+        };
+        var rr = function (x, a, b, w, h, r) { x.beginPath(); x.moveTo(a + r, b); x.arcTo(a + w, b, a + w, b + h, r); x.arcTo(a + w, b + h, a, b + h, r); x.arcTo(a, b + h, a, b, r); x.arcTo(a, b, a + w, b, r); x.closePath(); };
+        var easeOutBack = function (p) { var c1 = 1.70158, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+        var swingMs = function (s) { if (!s.tAnim) return 300; return ({ treasure: 380, slash: 260, spin: 540, smooth: 460 }[s.taStyle] || 380) * 100 / Math.max(50, s.taSpeed || 100); };
+        var PCOL = { treasure: ['#ffd76b', '#fff2b0', '#ffb347'], frost: ['#bff4ff', '#7fe0ff', '#ffffff'], ember: ['#ff7a2b', '#ffb347', '#ff3b1f'] };
+
+        // draws one frame. s = the Look's settings, t = seconds, sw = swing progress (0..1) or -1, fx = live particles (or null)
+        var render = function (cv, s, place, t, sw, fx) {
+          var x = cv.getContext('2d'), W = cv.width, H = cv.height, u = W / 640, acc = accent(), i;
+          x.imageSmoothingEnabled = false;
+          x.drawImage(layer('sky|' + place + '|' + s.skyStyle + '|' + W, W, H, function (c, w, h) { drawSky(c, w, h, s.skyStyle, place); }), 0, 0);
+          if (s.skyStyle === 'aurora') { // moving aurora ribbons
+            x.save(); x.globalCompositeOperation = 'lighter';
+            for (i = 0; i < 3; i++) {
+              x.beginPath(); var base = H * (0.14 + i * 0.09);
+              for (var k = 0; k <= 40; k++) { var ax = k / 40 * W, ay = base + Math.sin(k * 0.35 + t * (0.6 + i * 0.2) + i) * H * 0.04 + Math.sin(k * 0.13 - t * 0.3) * H * 0.03; if (k) x.lineTo(ax, ay); else x.moveTo(ax, ay); }
+              x.strokeStyle = i === 1 ? 'rgba(120,120,255,0.22)' : 'rgba(80,255,170,0.26)'; x.lineWidth = (22 - i * 5) * u; x.stroke();
+            }
+            x.restore();
+          }
+          x.drawImage(layer('world|' + place + '|' + s.skyStyle + '|' + W, W, H, function (c, w, h) { drawWorld(c, w, h, place, s.skyStyle); }), 0, 0);
+          // falling petals / snow
+          var B = BIO[place] || BIO.forest;
+          if (B.petals || B.snow) {
+            var r = rng(99);
+            for (i = 0; i < 26; i++) {
+              var fx0 = r() * W, sp = 0.04 + r() * 0.05, ph = r();
+              var py = ((ph + t * sp) % 1) * H, px = fx0 + Math.sin(t * 1.3 + i) * 14 * u;
+              x.fillStyle = B.petals ? (i % 2 ? '#f8c3da' : '#ef9cc1') : 'rgba(255,255,255,0.9)'; x.fillRect(px, py, 3 * u, 3 * u);
+            }
+          }
+          // the block outline
+          var T = TGT(W, H), bs = T.bs, lw = 1.2 * u, oc = '#000000', oa = 0.4;
+          if (s.boOn) { oc = colOf(BOP, s.boColor, t, acc); lw = (0.7 + s.boWidth * 0.85) * u; oa = Math.max(0.1, Math.min(1, s.boAlpha / 100)); if (s.boPulse) oa *= 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 3)); }
+          x.save();
+          if (s.boOn && s.boFill) { x.fillStyle = rgba(oc, oa * 0.35, x); x.fillRect(T.x, T.y, bs, bs); }
+          if (s.boOn && s.boGlow) { x.shadowColor = rgba(oc, Math.min(1, oa + 0.3), x); x.shadowBlur = 14 * u; }
+          x.strokeStyle = rgba(oc, oa, x); x.lineWidth = lw; x.strokeRect(T.x + lw / 2, T.y + lw / 2, bs - lw, bs - lw);
+          x.restore();
+          // hit particles
+          if (fx) {
+            for (i = fx.length - 1; i >= 0; i--) {
+              var q = fx[i], age = t - q.t0; if (age > q.life) { fx.splice(i, 1); continue; }
+              var f = age / q.life, qx = W / 2 + q.vx * age * u, qy = H / 2 + (q.vy * age + 160 * age * age) * u, qs = q.sz * (1 - f) * u;
+              x.fillStyle = q.c === 'rainbow' ? hue(t, q.h) : q.c; x.globalAlpha = 1 - f * 0.6; x.fillRect(qx - qs / 2, qy - qs / 2, qs, qs); x.globalAlpha = 1;
+            }
+          }
+          // the sword in your hand
+          var spr = swordSprite(), sc = 10.5 * u, sw2 = spr.width * sc, sh = spr.height * sc;
+          var hx = W * 0.83, hy2 = H * 1.0 + Math.sin(t * 2.2) * 2.5 * u, ang = -0.18, dx = 0, dy = 0, scl = 1, spin = 0;
+          var trail = null;
+          if (sw >= 0) {
+            var p = Math.min(1, sw), a2;
+            if (!s.tAnim) { var f1 = Math.sin(Math.sqrt(p) * Math.PI), f2 = Math.sin(p * Math.PI); dx = -W * 0.17 * f1; dy = -H * 0.2 * f1 + H * 0.05 * f2; ang += -0.32 * f2; }
+            else if (s.taStyle === 'slash') { a2 = p < 0.5 ? easeOutBack(p / 0.5) : 1 - (p - 0.5) / 0.5; dx = -W * 0.22 * a2; dy = -H * 0.2 * a2; ang += -0.3 * a2; trail = a2; }
+            else if (s.taStyle === 'spin') { var e = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2, e4 = Math.sin(p * Math.PI); spin = -Math.PI * 2 * e; dx = -W * 0.2 * e4; dy = -H * 0.24 * e4; }
+            else if (s.taStyle === 'smooth') { var e2 = 0.5 - 0.5 * Math.cos(p * Math.PI * 2); dx = -W * 0.16 * e2; dy = -H * 0.19 * e2; ang += -0.28 * e2; }
+            else { var e3 = Math.sin(p * Math.PI); dx = -W * 0.2 * e3; dy = -H * 0.23 * e3; ang += -0.38 * e3 + 0.08 * Math.sin(p * Math.PI * 2); scl = 1 + 0.05 * e3; }
+          }
+          x.save();
+          x.translate(hx + dx, hy2 + dy); x.rotate(ang); x.scale(scl, scl);
+          if (trail && s.tAnim && trail > 0.2) { // a soft streak behind fast swings
+            x.save(); x.strokeStyle = 'rgba(255,255,255,' + (0.3 * trail) + ')'; x.lineCap = 'round';
+            x.lineWidth = 10 * u; x.beginPath(); x.arc(0, 0, sw2 * 1.2, -Math.PI * 0.82, -Math.PI * 0.62); x.stroke(); x.restore();
+          }
+          var ox = -sw2 * 0.95, oy = -sh * 0.95; // handle near the bottom-right corner of the picture
+          if (spin) { x.translate(ox + sw2 / 2, oy + sh / 2); x.rotate(spin); x.translate(-(ox + sw2 / 2), -(oy + sh / 2)); }
+          if (s.swOn) {
+            var tc = tinted(colOf(SWP, s.swColor, t, acc)), d = (0.9 + s.swWidth * 1.25) * u;
+            for (i = 0; i < 8; i++) { var an = i * Math.PI / 4; x.drawImage(tc, ox + Math.cos(an) * d, oy + Math.sin(an) * d, sw2, sh); }
+          }
+          x.drawImage(spr, ox, oy, sw2, sh);
+          x.restore();
+          // crosshair
+          x.fillStyle = 'rgba(255,255,255,0.9)'; x.fillRect(W / 2 - 7 * u, H / 2 - 1 * u, 14 * u, 2 * u); x.fillRect(W / 2 - 1 * u, H / 2 - 7 * u, 2 * u, 14 * u);
+          // hotbar, health and hunger
+          var gu = W / 430, slot = 20 * gu, hbW = slot * 9, hbX = (W - hbW) / 2, hbY = H - slot - 4 * gu, hc = colOf(SWP, s.hbColor, t, acc);
+          x.save();
+          if (s.hbStyle === 'glass') {
+            for (i = 0; i < 9; i++) { rr(x, hbX + i * slot + gu, hbY + gu, slot - 2 * gu, slot - 2 * gu, 4 * gu); x.fillStyle = i === 0 ? rgba(hc, 0.32, x) : 'rgba(255,255,255,0.1)'; x.fill(); x.lineWidth = (i === 0 ? 1.6 : 1) * gu; x.strokeStyle = rgba(hc, i === 0 ? 1 : 0.45, x); x.stroke(); }
+          } else if (s.hbStyle === 'round') {
+            for (i = 0; i < 9; i++) { x.beginPath(); x.arc(hbX + i * slot + slot / 2, hbY + slot / 2, slot / 2 - 1.5 * gu, 0, Math.PI * 2); x.fillStyle = 'rgba(0,0,0,0.45)'; x.fill(); x.lineWidth = (i === 0 ? 2 : 1) * gu; x.strokeStyle = i === 0 ? hc : 'rgba(255,255,255,0.28)'; x.stroke(); }
+          } else if (s.hbStyle === 'glow') {
+            rr(x, hbX - 2 * gu, hbY - gu, hbW + 4 * gu, slot + 2 * gu, 6 * gu); x.fillStyle = 'rgba(8,10,16,0.72)'; x.fill(); x.lineWidth = gu; x.strokeStyle = rgba(hc, 0.4, x); x.stroke();
+            x.shadowColor = hc; x.shadowBlur = 12 * gu; rr(x, hbX + gu, hbY + gu, slot - 2 * gu, slot - 2 * gu, 4 * gu); x.lineWidth = 1.6 * gu; x.strokeStyle = hc; x.stroke(); x.shadowBlur = 0;
+          } else {
+            x.fillStyle = 'rgba(20,20,20,0.55)'; x.fillRect(hbX, hbY, hbW, slot); x.lineWidth = gu; x.strokeStyle = 'rgba(0,0,0,0.85)'; x.strokeRect(hbX, hbY, hbW, slot);
+            x.strokeStyle = 'rgba(140,140,140,0.6)'; for (i = 1; i < 9; i++) { x.beginPath(); x.moveTo(hbX + i * slot, hbY + gu); x.lineTo(hbX + i * slot, hbY + slot - gu); x.stroke(); }
+            x.lineWidth = 2 * gu; x.strokeStyle = 'rgba(255,255,255,0.95)'; x.strokeRect(hbX - gu, hbY - gu, slot + 2 * gu, slot + 2 * gu);
+          }
+          x.restore();
+          x.drawImage(spr, hbX + 2.5 * gu, hbY + 2.5 * gu, slot - 5 * gu, slot - 5 * gu); // the sword in slot 1
+          var ic = function (n, c1) { x.fillStyle = c1; x.fillRect(hbX + n * slot + 5 * gu, hbY + 5 * gu, slot - 10 * gu, slot - 10 * gu); x.fillStyle = 'rgba(0,0,0,0.25)'; x.fillRect(hbX + n * slot + 5 * gu, hbY + slot - 8 * gu, slot - 10 * gu, 3 * gu); };
+          ic(1, '#8a6a3e'); ic(2, '#e8c94a'); ic(3, '#2f8f86');
+          x.fillStyle = '#5ee36a'; x.fillRect(hbX, hbY - 4 * gu, hbW * 0.42, 2 * gu); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fillRect(hbX + hbW * 0.42, hbY - 4 * gu, hbW * 0.58, 2 * gu);
+          var hrY = hbY - 15 * gu, p9 = gu * 0.95;
+          if (s.hhStyle === 'slim') {
+            var bw = hbW * 0.46, bh = 4 * gu;
+            rr(x, hbX, hrY + 3 * gu, bw, bh, bh / 2); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fill();
+            var hg = x.createLinearGradient(hbX, 0, hbX + bw, 0); hg.addColorStop(0, '#ff4d6d'); hg.addColorStop(1, '#ff8fa3'); rr(x, hbX, hrY + 3 * gu, bw, bh, bh / 2); x.fillStyle = hg; x.fill();
+            rr(x, hbX + hbW - bw, hrY + 3 * gu, bw, bh, bh / 2); x.fillStyle = 'rgba(0,0,0,0.5)'; x.fill();
+            var fg = x.createLinearGradient(hbX + hbW - bw, 0, hbX + hbW, 0); fg.addColorStop(0, '#ffb347'); fg.addColorStop(1, '#ff8a3c'); rr(x, hbX + hbW - bw, hrY + 3 * gu, bw, bh, bh / 2); x.fillStyle = fg; x.fill();
+          } else {
+            var tre = s.hhStyle === 'treasure';
+            var hm = tre ? { O: '#ffd76b', r: '#ff3d6e', w: '#ffd1dc' } : { O: '#2a0808', r: '#e3262e', w: '#ffb0b0' };
+            var fm = tre ? { O: '#ffd76b', m: '#ff9a3c', w: '#ffe3b0', b: '#fff6e6' } : { O: '#2a1405', m: '#b8692c', w: '#e7a06a', b: '#f2e6d0' };
+            for (i = 0; i < 10; i++) { mask(x, HEART, hbX + i * 8 * gu, hrY, p9, hm); mask(x, FOOD, hbX + hbW - (i + 1) * 8 * gu, hrY, p9, fm); }
+          }
+        };
+
+        // ---- styles for the gallery and the editor ----
+        var css = document.createElement('style'); css.id = 'tc-looks-style';
+        css.textContent = [
+          '#tc-body.tcv-visuals:not(.searching) .tc-panel { display:none !important; }',
+          '#tc-body.tcv-visuals:not(.searching) .tc-panel[data-group="looks"] { display:block !important; }',
+          '#tc-body:not(.tcv-visuals) .tc-panel[data-group="looks"], #tc-body.searching .tc-panel[data-group="looks"] { display:none !important; }',
+          '#tc-body.tcv-visuals:not(.searching) #tc-catbar { display:none !important; }',
+          '#tc-root.tc15 #tc-body.tcv-visuals:not(.searching) .t15-bar #tc-catbar { display:flex !important; visibility:hidden; }',
+          '#tc-root .tc-lk-card .tc-lk-thumb { position:absolute; inset:0; width:100%; height:100%; display:block; }',
+          '#tc-root .tc-lk-new { background:#04060a !important; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }',
+          '#tc-root .tc-lk-new .tc-lk-plus { font:200 52px/1 "Outfit",sans-serif; color:#fff; transition:color .2s, transform .2s; }',
+          '#tc-root .tc-lk-new .tc-lk-newlab { font:700 11px "JetBrains Mono",monospace; letter-spacing:.14em; text-transform:uppercase; color:rgba(255,255,255,.8); }',
+          '#tc-root .tc-lk-new:hover .tc-lk-plus { color:var(--a-1); transform:scale(1.08); }',
+          '#tc-root .tc-lk-card .tc-lk-badge { position:absolute; top:8px; left:9px; z-index:2; font:600 9px "JetBrains Mono",monospace; letter-spacing:.1em; text-transform:uppercase; color:#fff; background:rgba(0,0,0,.45); border-radius:999px; padding:3px 7px; }',
+          '#tc-lk-ed { position:absolute; inset:0; z-index:40; display:none; flex-direction:column; background:rgba(4,7,12,.9); color:var(--txt,#e9eef5); font-family:"Outfit",sans-serif; }',
+          '#tc-lk-ed.open { display:flex; }',
+          '#tc-gui.tc-lk-editing #tc-gui-panel { visibility:hidden; }',
+          '#tc-lk-ed .tc-lk-top { display:flex; align-items:center; gap:18px; padding:3.2vh 4vw 1.8vh; }',
+          '#tc-lk-ed .tc-lk-back { border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); color:var(--txt,#e9eef5); border-radius:8px; padding:8px 14px; font:600 13px "Outfit",sans-serif; cursor:pointer; }',
+          '#tc-lk-ed .tc-lk-back:hover { border-color:var(--a-1); color:var(--a-1); }',
+          '#tc-lk-ed .tc-lk-title { font:600 26px "Archivo","Outfit",sans-serif; font-stretch:80%; text-transform:uppercase; letter-spacing:.02em; }',
+          '#tc-lk-ed .tc-lk-cols { flex:1; min-height:0; display:grid; grid-template-columns:minmax(320px,.85fr) 1.25fr; gap:3vw; padding:0 4vw 3vh; }',
+          '#tc-lk-ed .tc-lk-left { overflow-y:auto; min-height:0; padding-right:12px; scrollbar-width:thin; scrollbar-color:rgba(255,255,255,.15) transparent; }',
+          '#tc-lk-ed .tc-lk-sec { margin:0 0 22px; }',
+          '#tc-lk-ed .tc-lk-sec h3 { margin:0 0 4px; padding-bottom:8px; border-bottom:1px solid rgba(255,255,255,.09); font:600 11px "JetBrains Mono",monospace; letter-spacing:.16em; text-transform:uppercase; color:var(--a-1); }',
+          '#tc-lk-ed .tc-lk-row { display:flex; align-items:center; gap:12px; padding:8px 0; min-height:30px; transition:opacity .2s; }',
+          '#tc-lk-ed .tc-lk-row > span { flex:1; min-width:0; font:500 13px "Outfit",sans-serif; color:var(--txt,#e9eef5); }',
+          '#tc-lk-ed .tc-lk-row > span i { display:block; font-style:normal; font-size:11px; color:var(--dim,#93a0b0); margin-top:2px; }',
+          '#tc-lk-ed .tc-lk-row.main > span { font-weight:700; font-size:14px; }',
+          '#tc-lk-ed .tc-lk-row.sub { padding-left:12px; }',
+          '#tc-lk-ed .tc-lk-row.off { opacity:.35; pointer-events:none; }',
+          '#tc-lk-ed .tc-lk-row .tc-seg { flex-wrap:wrap; justify-content:flex-end; max-width:72%; }',
+          '#tc-lk-ed .tc-lk-row .tc-slider { width:44%; }',
+          '#tc-lk-ed .tc-lk-row.wide { flex-wrap:wrap; row-gap:8px; }',
+          '#tc-lk-ed .tc-lk-row.wide > span { flex-basis:100%; }',
+          '#tc-lk-ed .tc-lk-row.wide .tc-seg { max-width:none; justify-content:flex-start; }',
+          '#tc-lk-ed .tc-lk-soon { display:inline-block; margin-left:8px; padding:1px 7px; border:1px solid var(--a-1); border-radius:999px; color:var(--a-1); font:600 9px "JetBrains Mono",monospace; letter-spacing:.08em; text-transform:uppercase; vertical-align:2px; opacity:.85; }',
+          '#tc-lk-ed .tc-lk-foot { position:sticky; bottom:0; display:flex; gap:10px; padding:16px 0 6px; background:linear-gradient(180deg,rgba(4,7,12,0),rgba(4,7,12,.96) 35%); }',
+          '#tc-lk-ed .tc-lk-name { flex:1; min-width:0; padding:11px 13px; border-radius:8px; border:1px solid rgba(255,255,255,.16); background:rgba(255,255,255,.05); color:var(--txt,#e9eef5); font:500 14px "Outfit",sans-serif; outline:none; }',
+          '#tc-lk-ed .tc-lk-name:focus { border-color:var(--a-1); }',
+          '#tc-lk-ed .tc-lk-btn { padding:11px 20px; border-radius:8px; border:0; cursor:pointer; font:700 13px "Outfit",sans-serif; letter-spacing:.03em; background:linear-gradient(180deg,var(--a-1),var(--a-2)); color:var(--bg0,#101010); white-space:nowrap; }',
+          '#tc-lk-ed .tc-lk-btn.ghost { background:rgba(255,255,255,.06); color:var(--txt,#e9eef5); border:1px solid rgba(255,255,255,.16); }',
+          '#tc-lk-ed .tc-lk-btn.ghost:hover { border-color:#e05555; color:#ff8a8a; }',
+          '#tc-lk-ed .tc-lk-btn.sure { background:#c43b3b; color:#fff; border-color:#c43b3b; }',
+          '#tc-lk-ed .tc-lk-right { display:flex; flex-direction:column; align-items:center; gap:12px; min-height:0; }',
+          '#tc-lk-ed .tc-lk-view { position:relative; width:min(100%, calc(64vh * 1.6)); aspect-ratio:16/10; border-radius:10px; overflow:hidden; border:1px solid rgba(255,255,255,.14); box-shadow:0 20px 60px -24px rgba(0,0,0,.85); background:#000; }',
+          '#tc-lk-ed .tc-lk-view canvas { width:100%; height:100%; display:block; }',
+          '#tc-lk-ed .tc-lk-arrow { position:absolute; top:50%; transform:translateY(-50%); width:38px; height:38px; border-radius:50%; border:0; background:rgba(0,0,0,.45); color:#fff; font:400 22px/38px "Outfit",sans-serif; cursor:pointer; padding:0; }',
+          '#tc-lk-ed .tc-lk-arrow:hover { background:var(--a-2); color:var(--bg0,#111); }',
+          '#tc-lk-ed .tc-lk-arrow.l { left:10px; } #tc-lk-ed .tc-lk-arrow.r { right:10px; }',
+          '#tc-lk-ed .tc-lk-place { position:absolute; left:50%; top:12px; transform:translateX(-50%); padding:5px 13px; border-radius:999px; background:rgba(0,0,0,.5); color:#fff; font:700 10.5px "JetBrains Mono",monospace; letter-spacing:.14em; text-transform:uppercase; pointer-events:none; }',
+          '#tc-lk-ed .tc-lk-dots { display:flex; gap:8px; }',
+          '#tc-lk-ed .tc-lk-dots button { width:8px; height:8px; padding:0; border:0; border-radius:50%; background:rgba(255,255,255,.25); cursor:pointer; }',
+          '#tc-lk-ed .tc-lk-dots button.on { background:var(--a-1); }',
+          '#tc-lk-ed .tc-lk-swing { padding:11px 26px; border-radius:999px; border:1px solid var(--a-1); background:rgba(0,0,0,.3); color:var(--a-1); font:700 13px "Outfit",sans-serif; letter-spacing:.06em; cursor:pointer; }',
+          '#tc-lk-ed .tc-lk-swing:hover { background:var(--a-1); color:var(--bg0,#111); }',
+          '#tc-lk-ed .tc-lk-hint { font:500 11px "JetBrains Mono",monospace; letter-spacing:.06em; color:var(--dim,#93a0b0); text-align:center; }'
+        ].join('\n');
+        (document.head || document.documentElement).appendChild(css);
+
+        // ---- the gallery in the Visuals view ----
+        var pan = document.createElement('div');
+        pan.className = 'tc-panel'; pan.id = 'tc-looks'; pan.setAttribute('data-panel', 'looks'); pan.setAttribute('data-group', 'looks');
+        pan.innerHTML = '<div class="tc-themes-head"><div class="tc-themes-h1">Looks</div><div class="tc-themes-sub">Click a Look to use it \u00b7 &#9881; (or right-click) to edit it \u00b7 + to make your own</div></div><div class="tc-themes" id="tc-looks-grid"></div>';
+        panels.appendChild(pan);
+        var grid = pan.querySelector('#tc-looks-grid');
+        var flash = function (m) { try { if (typeof showModFlash === 'function') showModFlash(m); } catch (e) {} };
+        var syncControls = function () { // the old Visuals switches (still used by search) show the same values
+          $$('.tc-sw[data-mod]').forEach(function (sw) { if (KEYS.indexOf(sw.dataset.mod) >= 0) sw.classList.toggle('on', !!state[sw.dataset.mod]); });
+          $$('input[type="range"][data-mod]').forEach(function (sl) { var k = sl.dataset.mod; if (KEYS.indexOf(k) >= 0 && state[k] != null) { sl.value = state[k]; var o = sl.parentNode.querySelector('.tc-val'); if (o) o.textContent = sl.value; } });
+          $$('.tc-seg[data-seg]').forEach(function (seg) { var k = seg.dataset.seg; if (KEYS.indexOf(k) >= 0) $$('button', seg).forEach(function (b) { b.classList.toggle('on', b.dataset.val === String(state[k])); }); });
+          try { if (window.__tcColorSync) window.__tcColorSync(); } catch (e) {}
+        };
+        var useLook = function (lk) {
+          KEYS.forEach(function (k) { state[k] = lk.s[k]; });
+          state.lookId = lk.id; save();
+          try { writeModsToEngine(); } catch (e) {}
+          try { applyHud(); } catch (e) {}
+          syncControls(); markSelected();
+          flash('Look: ' + lk.name);
+        };
+        var markSelected = function () { $$('.tc-lk-card', grid).forEach(function (c) { c.classList.toggle('selected', c.dataset.look === state.lookId); }); };
+        var thumbs = {};
+        var drawThumb = function (cv, lk) {
+          var key = JSON.stringify([lk.s, lk.place, accent()]);
+          if (thumbs[lk.id] && thumbs[lk.id].key === key) { cv.getContext('2d').drawImage(thumbs[lk.id].cv, 0, 0); return; }
+          render(cv, lk.s, lk.place || 'forest', 1.2, -1, null);
+          var keep = document.createElement('canvas'); keep.width = cv.width; keep.height = cv.height; keep.getContext('2d').drawImage(cv, 0, 0);
+          thumbs[lk.id] = { key: key, cv: keep };
+        };
+        var renderGallery = function () {
+          grid.innerHTML = '';
+          allLooks().forEach(function (lk) {
+            var card = document.createElement('div');
+            card.className = 'tc-theme tc-lk-card'; card.dataset.look = lk.id; card.title = 'Left-click: use   Right-click: edit';
+            card.innerHTML = '<canvas class="tc-lk-thumb" width="320" height="200"></canvas>' + (lk.preset ? '<span class="tc-lk-badge">Preset</span>' : '') +
+              '<div class="tc-theme-foot"><span class="tc-theme-name"></span><span class="tc-theme-tag">Selected</span></div>' +
+              '<button class="tc-theme-gear" title="Edit this Look" aria-label="Edit Look">&#9881;</button>';
+            card.querySelector('.tc-theme-name').textContent = lk.name;
+            try { drawThumb(card.querySelector('canvas'), lk); } catch (e) {}
+            card.addEventListener('click', function () { useLook(lk); });
+            card.addEventListener('contextmenu', function (e) { e.preventDefault(); e.stopPropagation(); openEditor(lk); });
+            card.querySelector('.tc-theme-gear').addEventListener('click', function (e) { e.stopPropagation(); openEditor(lk); });
+            grid.appendChild(card);
+          });
+          var nw = document.createElement('div');
+          nw.className = 'tc-theme tc-lk-new'; nw.title = 'Make a new Look';
+          nw.innerHTML = '<div class="tc-lk-plus">+</div><div class="tc-lk-newlab">New Look</div>';
+          nw.addEventListener('click', function () { openEditor(null); });
+          grid.appendChild(nw);
+          markSelected();
+        };
+
+        // ---- the editor ----
+        var ed = document.createElement('div'); ed.id = 'tc-lk-ed';
+        ed.innerHTML = '<div class="tc-lk-top"><button class="tc-lk-back">\u2039 Back</button><div class="tc-lk-title">New Look</div></div>' +
+          '<div class="tc-lk-cols"><div class="tc-lk-left"><div class="tc-lk-secs"></div>' +
+          '<div class="tc-lk-foot"><input class="tc-lk-name" type="text" maxlength="24" placeholder="Name your Look" autocomplete="off" spellcheck="false">' +
+          '<button class="tc-lk-btn ghost tc-lk-del">Delete</button><button class="tc-lk-btn tc-lk-save">Create Look</button></div></div>' +
+          '<div class="tc-lk-right"><div class="tc-lk-view" data-lk-wheel="1"><canvas width="960" height="600"></canvas>' +
+          '<button class="tc-lk-arrow l" aria-label="Previous place">\u2039</button><button class="tc-lk-arrow r" aria-label="Next place">\u203a</button><div class="tc-lk-place"></div></div>' +
+          '<div class="tc-lk-dots"></div><button class="tc-lk-swing">\u2694 Swing</button><div class="tc-lk-hint">Scroll on the picture to change the place</div></div></div>';
+        tcgui.appendChild(ed);
+        var secs = ed.querySelector('.tc-lk-secs'), view = ed.querySelector('.tc-lk-view'), pcv = view.querySelector('canvas');
+        var nameIn = ed.querySelector('.tc-lk-name'), saveBtn = ed.querySelector('.tc-lk-save'), delBtn = ed.querySelector('.tc-lk-del');
+        var titleEl = ed.querySelector('.tc-lk-title'), placeEl = ed.querySelector('.tc-lk-place'), dots = ed.querySelector('.tc-lk-dots');
+        var draft = mk({}), editing = null, place = 'forest', swingT0 = -1, fx = [], raf = 0, lastDraw = 0, t0 = performance.now(), firedHit = false;
+        var esc = function (v) { return String(v).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+        var rowsByKey = {};
+        SECTIONS.forEach(function (sec) {
+          var box = document.createElement('div'); box.className = 'tc-lk-sec';
+          var h = '<h3>' + esc(sec.t) + '</h3>';
+          sec.rows.forEach(function (rw) {
+            var wide = rw.type === 'col' || (rw.type === 'seg' && rw.o.length > 4);
+            h += '<div class="tc-lk-row' + (rw.main ? ' main' : '') + (rw.need ? ' sub' : '') + (wide ? ' wide' : '') + '" data-lkrow="' + rw.k + '"><span>' + esc(rw.l) + (rw.soon ? '<em class="tc-lk-soon" title="You can pick it now; it shows in the game in a later 1.7 update">Soon in game</em>' : '') + (rw.d ? '<i>' + esc(rw.d) + '</i>' : '') + '</span>';
+            if (rw.type === 'tog') h += '<div class="tc-sw" data-lk="' + rw.k + '"><i></i></div>';
+            else if (rw.type === 'range') h += '<div class="tc-slider"><input type="range" min="' + rw.min + '" max="' + rw.max + '" step="' + rw.step + '" data-lkr="' + rw.k + '"><span class="tc-val"></span></div>';
+            else if (rw.type === 'seg') { h += '<div class="tc-seg tc-seg-sm" data-lks="' + rw.k + '">'; rw.o.forEach(function (o) { h += '<button data-val="' + o[0] + '">' + esc(o[1]) + '</button>'; }); h += '</div>'; }
+            else if (rw.type === 'col') {
+              h += '<div class="tc-seg tc-seg-sm tc-swatches" data-lks="' + rw.k + '">';
+              rw.pal.forEach(function (p) { h += '<button data-val="' + p[0] + '" style="--c:' + (p[1] || 'var(--a-1)') + '" title="' + (p[0] === 'theme' ? 'Theme' : p[0].charAt(0).toUpperCase() + p[0].slice(1)) + '">' + p[0] + '</button>'; });
+              h += '<button data-val="rainbow" class="tc-sw-rainbow" title="Rainbow">Rainbow</button><label class="tc-sw-custom" title="Pick any colour"><input type="color" data-lkc="' + rw.k + '" value="#ffd76b"><span>Custom</span></label></div>';
+            }
+            h += '</div>';
+          });
+          box.innerHTML = h; secs.appendChild(box);
+          sec.rows.forEach(function (rw) { rowsByKey[rw.k] = rw; });
+        });
+        var refreshRows = function () {
+          $$('[data-lkrow]', secs).forEach(function (row) {
+            var rw = rowsByKey[row.dataset.lkrow], ok = !rw.need || (typeof rw.need === 'function' ? rw.need(draft) : !!draft[rw.need]);
+            row.classList.toggle('off', !ok);
+          });
+          $$('.tc-sw[data-lk]', secs).forEach(function (sw) { sw.classList.toggle('on', !!draft[sw.dataset.lk]); });
+          $$('input[data-lkr]', secs).forEach(function (sl) { sl.value = draft[sl.dataset.lkr]; var o = sl.parentNode.querySelector('.tc-val'); if (o) o.textContent = sl.value; });
+          $$('.tc-seg[data-lks]', secs).forEach(function (seg) { var v = String(draft[seg.dataset.lks]); $$('button', seg).forEach(function (b) { b.classList.toggle('on', b.dataset.val === v); }); });
+          $$('input[data-lkc]', secs).forEach(function (inp) {
+            var v = String(draft[inp.dataset.lkc]), lab = inp.closest('.tc-sw-custom'), custom = /^#[0-9a-f]{6}$/i.test(v);
+            if (custom) inp.value = v; if (lab) { lab.classList.toggle('on', custom); lab.style.setProperty('--c', inp.value); }
+          });
+        };
+        $$('.tc-sw[data-lk]', secs).forEach(function (sw) { sw.addEventListener('click', function () { draft[sw.dataset.lk] = !draft[sw.dataset.lk]; refreshRows(); }); });
+        $$('input[data-lkr]', secs).forEach(function (sl) { sl.addEventListener('input', function () { draft[sl.dataset.lkr] = parseInt(sl.value, 10); refreshRows(); }); });
+        $$('.tc-seg[data-lks]', secs).forEach(function (seg) { $$('button', seg).forEach(function (b) { b.addEventListener('click', function () { draft[seg.dataset.lks] = b.dataset.val; refreshRows(); }); }); });
+        $$('input[data-lkc]', secs).forEach(function (inp) { inp.addEventListener('input', function () { draft[inp.dataset.lkc] = String(inp.value).toLowerCase(); refreshRows(); }); });
+        PLACES.forEach(function (p, i) { var b = document.createElement('button'); b.title = p[1]; b.addEventListener('click', function () { setPlace(p[0]); }); dots.appendChild(b); });
+        var setPlace = function (p) {
+          place = p; var i = 0; PLACES.forEach(function (q, j) { if (q[0] === p) i = j; });
+          placeEl.textContent = PLACES[i][1]; $$('button', dots).forEach(function (b, j) { b.classList.toggle('on', j === i); });
+        };
+        var stepPlace = function (d) { var i = 0; PLACES.forEach(function (q, j) { if (q[0] === place) i = j; }); setPlace(PLACES[(i + d + PLACES.length) % PLACES.length][0]); };
+        ed.querySelector('.tc-lk-arrow.l').addEventListener('click', function () { stepPlace(-1); });
+        ed.querySelector('.tc-lk-arrow.r').addEventListener('click', function () { stepPlace(1); });
+        var lastWheel = 0;
+        view.__lkWheel = function (dy) { var n = Date.now(); if (n - lastWheel < 260 || !dy) return; lastWheel = n; stepPlace(dy > 0 ? 1 : -1); };
+        ed.querySelector('.tc-lk-swing').addEventListener('click', function () { swingT0 = (performance.now() - t0) / 1000; firedHit = false; });
+        view.addEventListener('click', function (e) { if (e.target === pcv) { swingT0 = (performance.now() - t0) / 1000; firedHit = false; } });
+        // typing the name: keep the keys away from the game and the menu's own shortcuts
+        ['keydown', 'keyup', 'keypress'].forEach(function (evn) { nameIn.addEventListener(evn, function (e) { e.stopPropagation(); if (evn === 'keydown' && e.key === 'Enter') saveBtn.click(); }); });
+        var closeEditor = function () { ed.classList.remove('open'); tcgui.classList.remove('tc-lk-editing'); if (raf) { cancelAnimationFrame(raf); raf = 0; } fx.length = 0; delBtn.classList.remove('sure'); delBtn.textContent = 'Delete'; };
+        ed.querySelector('.tc-lk-back').addEventListener('click', closeEditor);
+        var openEditor = function (lk) {
+          editing = lk;
+          var cur = {}; KEYS.forEach(function (k) { cur[k] = state[k]; });
+          draft = mk(lk ? lk.s : cur);
+          setPlace(lk && lk.place ? lk.place : 'forest');
+          titleEl.textContent = !lk ? 'New Look' : lk.preset ? lk.name + ' (preset)' : 'Edit ' + lk.name;
+          nameIn.value = !lk ? 'My Look ' + (mine.length + 1) : lk.preset ? 'My ' + lk.name : lk.name;
+          saveBtn.textContent = !lk ? 'Create Look' : lk.preset ? 'Save as my Look' : 'Save changes';
+          delBtn.style.display = lk && !lk.preset ? '' : 'none';
+          delBtn.classList.remove('sure'); delBtn.textContent = 'Delete';
+          refreshRows(); secs.parentNode.scrollTop = 0;
+          ed.classList.add('open'); tcgui.classList.add('tc-lk-editing'); swingT0 = -1; fx.length = 0;
+          if (!raf) raf = requestAnimationFrame(loop);
+        };
+        saveBtn.addEventListener('click', function () {
+          var name = String(nameIn.value || '').replace(/\s+/g, ' ').trim().slice(0, 24) || 'My Look';
+          var lk;
+          if (editing && !editing.preset) { lk = editing; lk.name = name; lk.s = mk(draft); lk.place = place; }
+          else { lk = { id: 'u' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name: name, place: place, s: mk(draft) }; mine.push(lk); }
+          saveMine(); delete thumbs[lk.id];
+          var wasNew = !editing || editing.preset;
+          closeEditor(); renderGallery();
+          if (wasNew || state.lookId === lk.id) useLook(lk); else flash('Saved ' + lk.name);
+        });
+        delBtn.addEventListener('click', function () {
+          if (!editing || editing.preset) return;
+          if (!delBtn.classList.contains('sure')) { delBtn.classList.add('sure'); delBtn.textContent = 'Sure?'; return; }
+          var id = editing.id; mine = mine.filter(function (l) { return l.id !== id; }); saveMine(); delete thumbs[id];
+          if (state.lookId === id) { state.lookId = ''; save(); }
+          closeEditor(); renderGallery(); flash('Look deleted');
+        });
+        var loop = function (ts) {
+          raf = 0;
+          if (!ed.classList.contains('open')) return;
+          if (!tcgui.classList.contains('open')) { closeEditor(); return; }
+          if (ts - lastDraw >= 32) { // about 30 pictures a second, only while the editor is open
+            lastDraw = ts;
+            var t = (ts - t0) / 1000, sw = -1;
+            if (swingT0 >= 0) {
+              sw = (t - swingT0) * 1000 / swingMs(draft);
+              if (!firedHit && sw >= 0.4) {
+                firedHit = true;
+                if (draft.tAnim && draft.taHitFx && draft.taParticles !== 'off') {
+                  var pc = draft.taParticles === 'rainbow' ? null : (PCOL[draft.taParticles] || PCOL.treasure);
+                  for (var i = 0; i < 22; i++) { var a = Math.random() * Math.PI * 2, v = 60 + Math.random() * 140;
+                    fx.push({ t0: t, life: 0.45 + Math.random() * 0.4, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 60, sz: 4 + Math.random() * 5, c: pc ? pc[i % pc.length] : 'rainbow', h: Math.random() * 360 }); }
+                }
+              }
+              if (sw > 1) { swingT0 = -1; sw = -1; }
+            }
+            try { render(pcv, draft, place, t, sw, fx); } catch (e) {}
+          }
+          raf = requestAnimationFrame(loop);
+        };
+        renderGallery();
+        // the theme colour changes the "Theme" swatch: redraw the cards when the Visuals view opens
+        $$('.tc-view[data-view="visuals"]').forEach(function (b) { b.addEventListener('click', function () { try { renderGallery(); } catch (e) {} }); });
+        window.__tcLooks = { open: openEditor, list: allLooks, use: useLook };
+      } catch (e) { try { console.error('[TreasureClient] looks failed:', e); } catch (e2) {} }
+    })();
+    /* TCLOOKS END */
+
     /* ---------- reliable mouse-wheel scrolling ----------
        The Eaglercraft game canvas also listens for wheel events and can eat the
        scroll. Intercept the wheel on WINDOW in the CAPTURE phase (so we run
@@ -3957,6 +4564,9 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           if (!gui || !gui.classList.contains('open')) return; // only when the menu is open
           var panel = $('#tc-gui-panel');
           var el = document.elementFromPoint(e.clientX, e.clientY), target = null;
+          // Visuals > Looks editor: the wheel over the picture changes the place instead of scrolling
+          var lkw = el && el.closest ? el.closest('[data-lk-wheel]') : null;
+          if (lkw && lkw.__lkWheel) { lkw.__lkWheel(e.deltaY); e.preventDefault(); e.stopPropagation(); return; }
           while (el) {
             if (el.scrollHeight > el.clientHeight + 1) {
               var oy = getComputedStyle(el).overflowY;
