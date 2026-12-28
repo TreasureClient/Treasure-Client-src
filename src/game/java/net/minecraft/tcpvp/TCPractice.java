@@ -291,6 +291,7 @@ public final class TCPractice {
 	public static void goSpawn(EntityPlayerMP p) {
 		WorldServer w = p.getServerWorld();
 		endDuel(p);
+		openMapIfFree(w);
 		restore(w);
 		refreshStands(w);
 		clearKit(p);
@@ -316,6 +317,7 @@ public final class TCPractice {
 			p.setGameType(net.minecraft.world.GameType.SURVIVAL);
 			teleport(p, d.x + 0.5D, TCArena.GROUND + 1, d.z + 0.5D, 0.0F);
 		} else {
+			openMapIfFree(p.getServerWorld());
 			clearKit(p);
 			toSpawn(p);
 			p.setGameType(net.minecraft.world.GameType.ADVENTURE);
@@ -1154,6 +1156,20 @@ public final class TCPractice {
 			bot.actions.setFloating(d.air, TCArena.GROUND + 1 + AIR_HEIGHT);
 			p.addChatMessage(text("Bot " + (d.air ? "in the air" : "back on the ground"), TextFormatting.AQUA, false));
 		}
+	}
+
+	/**
+	 * Opens the map back up unless someone is still in a small-map duel. The small map is a
+	 * world border, and the world saves it: leave the world during a mace duel and it used to
+	 * stay small, so you came back far outside it and kept "suffocating in a wall" at spawn.
+	 */
+	public static void openMapIfFree(WorldServer w) {
+		for (Duel d : DUELS.values()) {
+			if (d.small) {
+				return;
+			}
+		}
+		bigMap(w);
 	}
 
 	/** Leaving a duel (back to spawn): its bot goes away and the map opens up. */
