@@ -3316,14 +3316,9 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       if (/^#[0-9a-f]{6}$/i.test(v)) return v.slice(1).toLowerCase();
       return names[v] || def;
     }
-    // health and hunger colour pairs of a Look (theme = the theme colour and a lighter one)
+    // health and hunger colours of a Look: health is always red, hunger always orange-brown (only how bright)
     function tcHhColors(v) {
-      var P = {classic:['e5383b','d08a3a'], vivid:['ff2d55','ffb020'], pastel:['ff8fa8','ffd08a'], royal:['c050ff','ffcf4a'], mono:['f0f0f0','b4b4b4']};
-      if (v === 'theme') {
-        var a = tcAccentHex(), n = parseInt(a, 16), f = function (c) { return Math.round(c + (255 - c) * 0.35); };
-        var l = ((f(n >> 16 & 255) << 16) | (f(n >> 8 & 255) << 8) | f(n & 255)).toString(16);
-        return [a, ('00000' + l).slice(-6)];
-      }
+      var P = {classic:['e0303a','c77b30'], vivid:['ff3b4e','ffa22e'], pastel:['f27a8a','f0b070']};
       return P[v] || P.classic;
     }
     function writeModsToEngine() {
@@ -5022,18 +5017,20 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           swOn: false, swColor: 'theme', swWidth: 2, swAxes: false,
           boOn: false, boColor: 'black', boWidth: 2, boAlpha: 40, boFill: false, boGlow: false, boPulse: false,
           skyStyle: 'normal', hbStyle: 'normal', hbColor: 'theme', hhStyle: 'normal', hhColor: 'classic', hhNums: true };
-        var OLDST = { round: 'bubble', glow: 'neon', treasure: 'retro', slim: 'clean' }; // names from the first Looks build
+        // style names from earlier 1.7 builds, and colour pairs that were removed
+        var OLDST = { round: 'framed', glow: 'bold', treasure: 'retro', clean: 'slim', glass: 'modern', neon: 'bold', tiles: 'framed', bubble: 'framed', fade: 'modern' };
+        var OLDHH = { royal: 'classic', theme: 'classic', mono: 'classic' };
         var KEYS = Object.keys(DEF);
         var mk = function (o) { var s = {}, k; for (k in DEF) s[k] = DEF[k]; if (o) for (k in o) if (Object.prototype.hasOwnProperty.call(DEF, k) && o[k] !== undefined && o[k] !== null) s[k] = o[k];
-          if (OLDST[s.hbStyle]) s.hbStyle = OLDST[s.hbStyle]; if (OLDST[s.hhStyle]) s.hhStyle = OLDST[s.hhStyle]; return s; };
+          if (OLDST[s.hbStyle]) s.hbStyle = OLDST[s.hbStyle]; if (OLDST[s.hhStyle]) s.hhStyle = OLDST[s.hhStyle]; if (OLDHH[s.hhColor]) s.hhColor = OLDHH[s.hhColor]; return s; };
         var PRESETS = [
           { id: 'p-classic', name: 'Classic', place: 'forest', preset: true, s: mk({}) },
           { id: 'p-treasure', name: 'Treasure', place: 'forest', preset: true, s: mk({ tAnim: true, taStyle: 'treasure', taParticles: 'treasure', swOn: true, swColor: 'theme',
-            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'glass', hbColor: 'theme', hhStyle: 'glass', hhColor: 'classic' }) },
+            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'modern', hbColor: 'theme', hhStyle: 'modern', hhColor: 'classic' }) },
           { id: 'p-frost', name: 'Frost', place: 'snowy', preset: true, s: mk({ tAnim: true, taStyle: 'smooth', taParticles: 'frost', swOn: true, swColor: 'cyan',
-            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'clean', hbColor: 'cyan', hhStyle: 'clean', hhColor: 'pastel' }) },
+            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'slim', hbColor: 'cyan', hhStyle: 'slim', hhColor: 'pastel' }) },
           { id: 'p-ember', name: 'Ember', place: 'savanna', preset: true, s: mk({ tAnim: true, taStyle: 'slash', taParticles: 'ember', swOn: true, swColor: 'orange', swWidth: 3,
-            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'neon', hbColor: 'orange', hhStyle: 'neon', hhColor: 'vivid' }) },
+            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'bold', hbColor: 'orange', hhStyle: 'bold', hhColor: 'vivid' }) },
           { id: 'p-arcade', name: 'Arcade', place: 'plains', preset: true, s: mk({ boOn: true, boColor: 'white', boWidth: 3, boAlpha: 70,
             hbStyle: 'retro', hbColor: 'yellow', hhStyle: 'retro', hhColor: 'classic' }) }
         ];
@@ -5042,10 +5039,10 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         var BOP = [['black', '#000000'], ['white', '#ffffff'], ['red', '#ff3333'], ['orange', '#ff8800'], ['yellow', '#ffee00'], ['green', '#33ff66'],
           ['cyan', '#00ffff'], ['blue', '#3377ff'], ['purple', '#aa44ff'], ['pink', '#ff55cc']];
         // health and hunger colours come in pairs: [name, health, hunger]
-        var HHP = [['classic', '#e5383b', '#d08a3a'], ['vivid', '#ff2d55', '#ffb020'], ['pastel', '#ff8fa8', '#ffd08a'], ['royal', '#c050ff', '#ffcf4a'],
-          ['theme', null, null], ['mono', '#f0f0f0', '#b4b4b4']];
-        var HHPS = HHP.map(function (p) { return [p[0], p[1] ? 'linear-gradient(135deg,' + p[1] + ' 50%,' + p[2] + ' 50%)' : 'linear-gradient(135deg,var(--a-1) 50%,#fff 50%)']; });
-        var HSTY = [['normal', 'Minecraft'], ['glass', 'Glass'], ['clean', 'Clean'], ['neon', 'Neon'], ['tiles', 'Tiles'], ['bubble', 'Bubble'], ['retro', 'Retro'], ['fade', 'Fade']];
+        // health is always red and hunger always orange-brown, so they never look alike: only how bright
+        var HHP = [['classic', '#e0303a', '#c77b30'], ['vivid', '#ff3b4e', '#ffa22e'], ['pastel', '#f27a8a', '#f0b070']];
+        var HHPS = HHP.map(function (p) { return [p[0], 'linear-gradient(135deg,' + p[1] + ' 50%,' + p[2] + ' 50%)']; });
+        var HSTY = [['normal', 'Minecraft'], ['retro', 'Retro'], ['bold', 'Bold'], ['framed', 'Framed'], ['modern', 'Modern'], ['slim', 'Slim']];
         var SECTIONS = [
           { t: 'Animations', rows: [
             { k: 'tAnim', type: 'tog', main: true, l: 'Treasure Animations', d: 'Our own swing styles, hit punch, draw twirl and sparkles' },
@@ -5075,10 +5072,10 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             { k: 'boPulse', type: 'tog', l: 'Pulse gently', need: 'boOn' },
             { k: 'skyStyle', type: 'seg', main: true, soon: true, l: 'Sky', o: [['normal', 'Minecraft'], ['golden', 'Golden Hour'], ['aurora', 'Aurora'], ['dusk', 'Twilight'], ['dream', 'Dreamy']] }] },
           { t: 'Screen', rows: [
-            { k: 'hbStyle', type: 'seg', main: true, l: 'Hotbar', d: 'Your hotbar and XP bar', o: HSTY },
+            { k: 'hbStyle', type: 'seg', main: true, l: 'Hotbar', d: 'Your hotbar and XP bar. Retro: chunky slots \u00b7 Bold: thick and easy to see \u00b7 Framed: separate boxes \u00b7 Modern: a plain dark strip \u00b7 Slim: outlines only', o: HSTY },
             { k: 'hbColor', type: 'col', l: 'Hotbar colour', need: function (s) { return s.hbStyle !== 'normal'; }, pal: SWP, noRainbow: true },
-            { k: 'hhStyle', type: 'seg', main: true, l: 'Health and hunger', d: 'Hearts, hunger and armor. It follows the hotbar until you pick a different one', o: HSTY },
-            { k: 'hhColor', type: 'col', l: 'Colours (health / hunger)', need: function (s) { return s.hhStyle !== 'normal'; }, pal: HHPS, noRainbow: true, noCustom: true },
+            { k: 'hhStyle', type: 'seg', main: true, l: 'Health and hunger', d: 'Hearts, hunger, armor and air always keep their icons. Bold and Modern are bars; Retro, Framed and Slim are icons. It follows the hotbar until you pick a different one', o: HSTY },
+            { k: 'hhColor', type: 'col', l: 'Brightness (health / hunger)', need: function (s) { return s.hhStyle !== 'normal'; }, pal: HHPS, noRainbow: true, noCustom: true },
             { k: 'hhNums', type: 'tog', l: 'Numbers next to the bars', need: function (s) { return s.hhStyle !== 'normal'; } }] }
         ];
 
@@ -5113,24 +5110,53 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           if (!w || !h) return '';
           var c = document.createElement('canvas'); c.width = 400; c.height = 250;
           var sw = w, sh = w * 250 / 400; if (sh > h) { sh = h; sw = h * 400 / 250; }
-          try { c.getContext('2d').drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 400, 250); return c.toDataURL('image/jpeg', 0.82); } catch (e) { return ''; }
+          try {
+            var x = c.getContext('2d'); x.fillStyle = '#000'; x.fillRect(0, 0, 400, 250);
+            x.drawImage(src, (w - sw) / 2, (h - sh) / 2, sw, sh, 0, 0, 400, 250);
+            return blank(c) ? '' : c.toDataURL('image/jpeg', 0.82);
+          } catch (e) { return ''; }
+        };
+        // a frame that is all black (or all one colour) is a frame the game hadn't drawn yet: never keep it
+        var blank = function (src) {
+          try {
+            var t = document.createElement('canvas'); t.width = 40; t.height = 25; var x = t.getContext('2d');
+            x.drawImage(src, 0, 0, 40, 25); var d = x.getImageData(0, 0, 40, 25).data, n = d.length / 4, sum = 0, sq = 0, lit = 0;
+            for (var i = 0; i < d.length; i += 4) { var l = (d[i] * 3 + d[i + 1] * 6 + d[i + 2]) / 10; sum += l; sq += l * l; if (l > 24) lit++; }
+            var m = sum / n, sd = Math.sqrt(Math.max(0, sq / n - m * m));
+            return lit < n * 0.03 || sd < 4;
+          } catch (e) { return false; }
         };
         // a WebGL canvas forgets its picture once it's on screen, so take the next frame from a short-lived stream
         var grabFrame = function (cb) {
           var c = gameCanvas(); if (!c || !c.captureStream) { cb(''); return; }
           var stream, v, done = false;
-          var fin = function (d) { if (done) return; done = true; try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} cb(d || ''); };
+          var fin = function (d) { if (done) return; done = true; try { stream.getTracks().forEach(function (t) { t.stop(); }); } catch (e) {} try { v.srcObject = null; v.remove(); } catch (e) {} cb(d || ''); };
           try {
-            stream = c.captureStream(); v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream;
-            var take = function () { fin(cardPic(v, v.videoWidth, v.videoHeight)); };
-            if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(take); else v.addEventListener('loadeddata', take);
-            v.play().catch(function () {}); setTimeout(function () { fin(''); }, 1500);
+            // the first frames of a new stream can still be empty, so try each new frame until one shows the game
+            stream = c.captureStream(30); v = document.createElement('video'); v.muted = true; v.playsInline = true; v.srcObject = stream;
+            v.style.cssText = 'position:fixed;left:0;top:0;width:2px;height:2px;opacity:0;pointer-events:none';
+            document.body.appendChild(v); // a video that isn't on the page may never show a frame
+            var seen = 0;
+            var take = function () {
+              if (done) return; seen++;
+              var d = v.videoWidth && seen > 2 ? cardPic(v, v.videoWidth, v.videoHeight) : '';
+              if (d) fin(d); else next();
+            };
+            var next = function () { if (v.requestVideoFrameCallback) v.requestVideoFrameCallback(take); else setTimeout(take, 100); };
+            next(); v.play().catch(function () {});
+            setTimeout(function () { fin(''); }, 4000);
           } catch (e) { fin(''); }
         };
 
         // ---- each Look's picture, taken from your game (when you save it, or when you use it in a world) ----
         var PKEY = 'treasureClient.lookPics', pics = {};
         try { pics = JSON.parse(localStorage.getItem(PKEY)) || {}; } catch (e) { pics = {}; }
+        // pictures saved by 1.7 builds before this fix could be black: drop those, they are taken again in a world
+        setTimeout(function () {
+          Object.keys(pics).forEach(function (id) {
+            var im = new Image(); im.onload = function () { if (pics[id] && blank(im)) { delete pics[id]; savePics(); if (grid) renderGallery(); } }; im.src = pics[id];
+          });
+        }, 1500);
         var savePics = function () {
           for (var n = 0; n < 8; n++) {
             try { localStorage.setItem(PKEY, JSON.stringify(pics)); return; } catch (e) { var ks = Object.keys(pics); if (!ks.length) return; delete pics[ks[0]]; }
@@ -6374,7 +6400,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       tcPushBg();
       if (root.__tcBgReseed) root.__tcBgReseed();
       if ((state.swOn && state.swColor === 'theme') || (state.hbStyle && state.hbStyle !== 'normal' && state.hbColor === 'theme')
-          || (state.hhStyle && state.hhStyle !== 'normal' && state.hhColor === 'theme')) { try { writeModsToEngine(); } catch (e) {} } // Sword Outline and Look colours follow the theme
+          ) { try { writeModsToEngine(); } catch (e) {} } // Sword Outline and the hotbar colour follow the theme
     }
     // the background picked for a theme (its own picture until you pick another)
     function tcBgId(t) {
