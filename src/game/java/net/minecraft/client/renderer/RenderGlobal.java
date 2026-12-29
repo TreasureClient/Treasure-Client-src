@@ -1209,11 +1209,35 @@ public class RenderGlobal implements IWorldEventListener, IResourceManagerReload
 	 */
 	public static boolean tcSkyLate;
 
+	/** Treasure Client 1.7 (TCSky): the vanilla sun and/or moon in the current frame; scale makes them bigger. */
+	void tcSunMoon(boolean sun, boolean moon, float scale) {
+		if (!TCExtra.sunMoon) {
+			return;
+		}
+		GlStateManager.pushMatrix();
+		if (scale != 1.0F) {
+			GlStateManager.scale(scale, 1.0F, scale);
+		}
+		if (sun) {
+			this.renderEngine.bindTexture(SUN_TEXTURES);
+			GlStateManager.callList(glSunList);
+		}
+		if (moon) {
+			this.renderEngine.bindTexture(MOON_PHASES_TEXTURES);
+			GlStateManager.callList(getMoonList(this.theWorld.getMoonPhase()));
+		}
+		GlStateManager.popMatrix();
+	}
+
 	public void renderSky(float partialTicks, int pass) {
 		if (!TCExtra.sky) return; // Treasure Client (Celeritas Extra)
 		if (this.mc.world.provider.getDimensionType().getId() == 1) {
 			this.renderSkyEnd();
 		} else if (this.mc.world.provider.isSurfaceWorld()) {
+			if (TCSky.active(this.theWorld)) { // Treasure Client 1.7: the sky picked in your Look
+				TCSky.render(this, this.theWorld, partialTicks, tcSkyLate);
+				return;
+			}
 			GlStateManager.disableTexture2D();
 			Vec3d vec3d = this.theWorld.getSkyColor(this.mc.getRenderViewEntity(), partialTicks);
 			float f = (float) vec3d.xCoord;

@@ -175,6 +175,8 @@ public class EaglerCloudRenderer {
 		this.mc = mc;
 	}
 
+	private static final float[] TC_CLOUD = new float[3];
+
 	public void renderClouds(float partialTicks, int pass) {
 		if (!this.mc.world.provider.isSurfaceWorld()) {
 			return;
@@ -217,6 +219,12 @@ public class EaglerCloudRenderer {
 		float _f1 = (float) vec3.xCoord;
 		float _f2 = (float) vec3.yCoord;
 		float _f3 = (float) vec3.zCoord;
+		if (net.minecraft.client.renderer.TCSky.active(mc.world)) { // Treasure Client 1.7: clouds in the sky's colours
+			float[] tcC = TC_CLOUD;
+			tcC[0] = _f1; tcC[1] = _f2; tcC[2] = _f3;
+			net.minecraft.client.renderer.TCSky.cloudColour(tcC);
+			_f1 = tcC[0]; _f2 = tcC[1]; _f3 = tcC[2];
+		}
 		if (pass != 2) {
 			float _f4 = (_f1 * 30.0F + _f2 * 59.0F + _f3 * 11.0F) / 100.0F;
 			float _f5 = (_f1 * 30.0F + _f2 * 70.0F) / 100.0F;

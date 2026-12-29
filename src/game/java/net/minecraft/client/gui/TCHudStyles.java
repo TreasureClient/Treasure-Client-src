@@ -15,9 +15,11 @@ import net.minecraft.util.ResourceLocation;
  * half hearts, the shake at low health, the regeneration wave, absorption, poison and wither hearts,
  * hardcore, the food jiggle, Saturation Display.
  *
- * <p>Styles (a hotbar and matching icons; they can be mixed): Minecraft (normal), Stone, Oak, Gold,
- * Obsidian, Glass, Slim. Health is always red, hunger orange-brown, armor silver and air blue; the
- * picked colour is only for the selected slot.
+ * <p>Styles (a hotbar and matching icons; they can be mixed): Minecraft (normal), Clean (separate slot
+ * tiles), Strip (one dark strip), Inventory (like the inventory screen), Bold (thick black frame),
+ * Treasure (tiles with gold corners), Slim (outlines only). Plain colours and crisp pixels, no texture
+ * noise. Health is always red, hunger orange-brown, armor silver and air blue; the picked colour is only
+ * for the selected slot.
  *
  * <p>The textures are painted once, when a setting changes (not every frame).
  */
@@ -26,7 +28,7 @@ public final class TCHudStyles {
 	private TCHudStyles() {
 	}
 
-	public static final int MC = 0, STONE = 1, OAK = 2, GOLD = 3, OBSIDIAN = 4, GLASS = 5, SLIM = 6;
+	public static final int MC = 0, CLEAN = 1, STRIP = 2, INVENTORY = 3, BOLD = 4, TREASURE = 5, SLIM = 6;
 
 	/** Hotbar style and the selected slot's colour (RGB). */
 	public static int hb = MC, hbCol = 0xFFD76B;
@@ -43,12 +45,12 @@ public final class TCHudStyles {
 
 	private static int style(String v) {
 		switch (v) {
-		case "stone": case "retro": case "tiles": return STONE;
-		case "oak": case "framed": return OAK;
-		case "gold": case "treasure": return GOLD;
-		case "obsidian": case "bold": case "neon": case "glow": return OBSIDIAN;
-		case "glass": case "modern": case "fade": case "bubble": case "round": return GLASS;
-		case "slim": case "clean": return SLIM;
+		case "clean": case "glass": case "fade": case "bubble": case "round": return CLEAN;
+		case "strip": case "modern": return STRIP;
+		case "inventory": case "stone": case "oak": case "retro": case "tiles": return INVENTORY;
+		case "bold": case "obsidian": case "neon": case "glow": return BOLD;
+		case "treasure": case "gold": case "framed": return TREASURE;
+		case "slim": return SLIM;
 		default: return MC;
 		}
 	}
@@ -128,12 +130,6 @@ public final class TCHudStyles {
 		}
 	}
 
-	private static int hash(int x, int y, int s) {
-		int h = x * 374761393 + y * 668265263 + s * 1274126177;
-		h = (h ^ (h >>> 13)) * 1274126177;
-		return ((h ^ (h >>> 16)) & 0x7FFFFFFF) % 1000;
-	}
-
 	private static int argb(int rgb, int a) {
 		return (a & 255) << 24 | (rgb & 0xFFFFFF);
 	}
@@ -148,54 +144,45 @@ public final class TCHudStyles {
 		return 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
-	private static int pick(int[] pal, int x, int y, int s) {
-		return pal[hash(x, y, s) % pal.length];
+	/** c laid over what is already there (for light lines on a filled bar). */
+	private static void over(int x, int y, int c) {
+		if (x < 0 || y < 0 || x >= 256 || y >= 256) {
+			return;
+		}
+		int d = T[y * 256 + x];
+		double a = (c >>> 24) / 255.0, da = (d >>> 24) / 255.0, oa = a + da * (1 - a);
+		if (oa <= 0) {
+			return;
+		}
+		int r = (int) Math.round(((c >> 16 & 255) * a + (d >> 16 & 255) * da * (1 - a)) / oa);
+		int g = (int) Math.round(((c >> 8 & 255) * a + (d >> 8 & 255) * da * (1 - a)) / oa);
+		int b = (int) Math.round(((c & 255) * a + (d & 255) * da * (1 - a)) / oa);
+		T[y * 256 + x] = (int) Math.round(oa * 255) << 24 | r << 16 | g << 8 | b;
 	}
 
-	// ---------------------------------------------------------------- the materials
-
-	private static final class Mat {
-		int out, hi, lo, rimD, rimL, deco, grain, seam, speck, speckIn, streak;
-		int[] frame, inn;
+	private static void overBox(int x0, int y0, int x1, int y1, int c) {
+		for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) over(x, y, c);
 	}
 
-	private static final Mat[] MAT = new Mat[7];
-
-	static {
-		Mat m = new Mat();
-		m.out = 0xFF161616; m.hi = 0xFFA9A9A9; m.lo = 0xFF4A4A4A; m.rimD = 0xFF232323; m.rimL = 0xFF969696;
-		m.frame = new int[] { 0xFF6E6E6E, 0xFF787878, 0xFF828282, 0xFF8B8B8B, 0xFF7D7D7D };
-		m.inn = new int[] { 0xE6393939, 0xE6404040, 0xE6464646, 0xE63D3D3D };
-		MAT[STONE] = m;
-		m = new Mat();
-		m.out = 0xFF2A190A; m.hi = 0xFFCCA670; m.lo = 0xFF684A25; m.rimD = 0xFF26190C; m.rimL = 0xFF84603A;
-		m.deco = 0xFFD9D0BC; m.grain = 0xFF7A5A30; m.seam = 0xE63A2712;
-		m.frame = new int[] { 0xFFA07A47, 0xFFAA8550, 0xFFB48F59, 0xFF94703F };
-		m.inn = new int[] { 0xE6463019, 0xE64E361D, 0xE6553B21 };
-		MAT[OAK] = m;
-		m = new Mat();
-		m.out = 0xFF4A2E00; m.hi = 0xFFFFF2A0; m.lo = 0xFFA56F05; m.rimD = 0xFF1B1307; m.rimL = 0xFF8E681B;
-		m.deco = 0xFFFFFBD6;
-		m.frame = new int[] { 0xFFF2C53A, 0xFFEAB62A, 0xFFF9D449, 0xFFE2A81F };
-		m.inn = new int[] { 0xE62C2010, 0xE6322511, 0xE6382A14 };
-		MAT[GOLD] = m;
-		m = new Mat();
-		m.out = 0xFF000000; m.hi = 0xFF3E2F5C; m.lo = 0xFF07050B; m.rimD = 0xFF040306; m.rimL = 0xFF33254D;
-		m.speck = 0xFF7A54C0; m.speckIn = 0xEE3B2A63;
-		m.frame = new int[] { 0xFF150F1E, 0xFF1C1428, 0xFF231A32, 0xFF2B203E };
-		m.inn = new int[] { 0xEE0C0911, 0xEE100C17, 0xEE130E1C };
-		MAT[OBSIDIAN] = m;
-		m = new Mat();
-		m.out = 0xC8FFFFFF; m.hi = 0xF0FFFFFF; m.lo = 0xE09EC2CF; m.rimD = 0x90628A99; m.rimL = 0x90FFFFFF;
-		m.streak = 0x8CFFFFFF;
-		m.frame = new int[] { 0xE0D9EEF5, 0xE0CDE6EF, 0xE0E3F3F8 };
-		m.inn = new int[] { 0x2ED2ECF5 };
-		MAT[GLASS] = m;
-		m = new Mat(); // Slim: only the XP bar uses this
-		m.rimD = 0x60000000;
-		m.inn = new int[] { 0x60000000 };
-		MAT[SLIM] = m;
+	/** Filled box, corners included. */
+	private static void box(int x0, int y0, int x1, int y1, int c) {
+		for (int y = y0; y <= y1; ++y) for (int x = x0; x <= x1; ++x) px(x, y, c);
 	}
+
+	/** A 1 pixel ring, corners included; cut = leave the 4 corner pixels out. */
+	private static void ring(int x0, int y0, int x1, int y1, int c, boolean cut) {
+		int k = cut ? 1 : 0;
+		for (int x = x0 + k; x <= x1 - k; ++x) {
+			px(x, y0, c);
+			px(x, y1, c);
+		}
+		for (int y = y0 + 1; y < y1; ++y) {
+			px(x0, y, c);
+			px(x1, y, c);
+		}
+	}
+
+	private static final int GOLDT = 0xFFE3B341, GOLDL = 0xFFFFE08A;
 
 	// ---------------------------------------------------------------- hotbar (widgets.png layout)
 
@@ -206,91 +193,111 @@ public final class TCHudStyles {
 		paintBar(s, 60, 23, 1); // offhand on the right: x 7..28
 	}
 
-	/** A bar of n slots at (ox, oy): 2 + 20n wide, 22 tall, like the vanilla hotbar. */
-	private static void paintBar(int s, int ox, int oy, int n) {
-		Mat m = MAT[s];
-		int w = 2 + 20 * n;
-		if (s == SLIM) {
-			for (int l = 0; l < n; ++l) {
-				int a = 1 + 20 * l;
-				for (int y = 1; y <= 20; ++y) {
-					for (int x = a; x <= a + 19; ++x) {
-						boolean edge = x == a || x == a + 19 || y == 1 || y == 20;
-						boolean shadow = !edge && (x == a + 1 || y == 2);
-						px(ox + x, oy + y, edge ? 0x80FFFFFF : shadow ? 0x70000000 : 0x50000000);
-					}
+	/** One slot tile (18 x 18, like an inventory slot) with its top-left corner at (x, y). */
+	private static void tile(int s, int x, int y) {
+		int x1 = x + 17, y1 = y + 17;
+		if (s == CLEAN || s == TREASURE) {
+			box(x + 1, y + 1, x1 - 1, y1 - 1, s == TREASURE ? 0xC00E0F13 : 0xA81A1D24);
+			ring(x, y, x1, y1, s == TREASURE ? 0xD0050507 : 0xC00A0B0E, true);
+			overBox(x + 1, y + 1, x1 - 1, y + 1, 0x1CFFFFFF); // a faint light line along the top
+			if (s == TREASURE) { // gold corner brackets
+				for (int k = 0; k < 4; ++k) {
+					int cx = (k & 1) == 0 ? x : x1, cy = k < 2 ? y : y1, dx = (k & 1) == 0 ? 1 : -1, dy = k < 2 ? 1 : -1;
+					int top = cy == y ? GOLDL : GOLDT;
+					px(cx + dx, cy, top);
+					px(cx + 2 * dx, cy, top);
+					px(cx, cy + dy, GOLDT);
+					px(cx, cy + 2 * dy, GOLDT);
+					px(cx, cy, 0);
 				}
 			}
-			return;
-		}
-		for (int y = 0; y < 22; ++y) {
-			for (int x = 0; x < w; ++x) {
-				int c;
-				int l = x >= 2 ? (x - 2) / 20 : -1, sx = x - 2 - 20 * l;
-				boolean inSlot = l >= 0 && l < n && sx < 18 && y >= 2 && y <= 19;
-				if (x == 0 || y == 0 || x == w - 1 || y == 21) {
-					c = m.out;
-				} else if (inSlot) {
-					if (sx == 0 || y == 2) {
-						c = m.rimD; // set in: shadow on the top and left
-					} else if (sx == 17 || y == 19) {
-						c = m.rimL;
-					} else {
-						c = pick(m.inn, x >> 1, y >> 1, s * 7 + 1);
-						if (s == OAK && (y - 2) % 6 == 5) c = m.seam;
-						if (s == OBSIDIAN && hash(x, y, 91) < 22) c = m.speckIn;
-					}
-				} else {
-					// the frame between and around the slots
-					if (y == 1 || x == 1) {
-						c = m.hi;
-					} else if (y == 20 || x == w - 2) {
-						c = m.lo;
-					} else {
-						c = pick(m.frame, x, y, s * 7 + 3);
-						if (s == OAK && hash(x >> 2, y, 33) < 260) c = m.grain;
-						if (s == OBSIDIAN && hash(x, y, 77) < 70) c = m.speck;
-					}
-					if (m.deco != 0 && x >= 20 && x < w - 2 && (x - 20) % 20 <= 1 && (y == 4 || y == 17)) {
-						c = m.deco; // nails (Oak) and rivets (Gold) between the slots
-					}
-				}
-				px(ox + x, oy + y, c);
-			}
-		}
-		if (s == GLASS) { // the two light streaks of a glass block, in every slot
-			for (int l = 0; l < n; ++l) {
-				int a = ox + 3 + 20 * l, b = oy + 3;
-				for (int k = 0; k < 4; ++k) px(a + 1 + k, b + 4 - k, m.streak);
-				for (int k = 0; k < 6; ++k) px(a + 1 + k, b + 8 - k, m.streak);
-			}
+		} else if (s == INVENTORY) { // the inventory screen's slot
+			box(x, y, x1, y1, 0xFF8B8B8B);
+			box(x, y, x1 - 1, y, 0xFF373737);
+			box(x, y, x, y1 - 1, 0xFF373737);
+			box(x + 1, y1, x1, y1, 0xFFFFFFFF);
+			box(x1, y + 1, x1, y1, 0xFFFFFFFF);
+		} else if (s == BOLD) {
+			box(x + 1, y + 1, x1 - 1, y1 - 1, 0xE6202026);
+			ring(x, y, x1, y1, 0xFF3E3E46, false);
+		} else if (s == SLIM) {
+			box(x + 1, y + 1, x1 - 1, y1 - 1, 0x48000000);
+			ring(x, y, x1, y1, 0x88FFFFFF, false);
 		}
 	}
 
-	/** The selected slot: 24 x 23 at (ox, oy), in the hotbar colour c. */
-	private static void paintSel(int s, int ox, int oy, int c) {
-		int lite = shade(c, 0.35), dark = shade(c, -0.35), out = shade(c, -0.78), full = argb(c, 0xFF);
-		for (int y = 0; y < 23; ++y) {
-			for (int x = 0; x < 24; ++x) {
-				int r = Math.min(Math.min(x, 23 - x), Math.min(y, 22 - y)), v;
-				if (s == SLIM) {
-					v = r == 2 ? full : r == 1 ? argb(c, 0x90) : r >= 3 ? argb(c, 0x30) : 0;
-				} else if (r == 0) {
-					v = out;
-				} else if (r == 1) {
-					v = (x == 1 || y == 1) && x < 22 && y < 21 ? lite : dark;
-				} else if (r == 2) {
-					v = full;
-				} else {
-					v = argb(c, 0x2C);
-				}
-				if (v != 0) px(ox + x, oy + y, v);
+	/** A bar of n slots at (ox, oy): 2 + 20n wide, 22 tall, like the vanilla hotbar (items at 3 + 20l, 3). */
+	private static void paintBar(int s, int ox, int oy, int n) {
+		int w = 2 + 20 * n, x1 = ox + w - 1;
+		if (s == STRIP) {
+			box(ox, oy + 1, x1, oy + 20, 0xA6111318);
+			overBox(ox + 1, oy + 1, x1 - 1, oy + 1, 0x2AFFFFFF);
+			px(ox, oy + 1, 0);
+			px(x1, oy + 1, 0);
+			px(ox, oy + 20, 0);
+			px(x1, oy + 20, 0);
+			for (int l = 1; l < n; ++l) {
+				overBox(ox + 1 + 20 * l, oy + 6, ox + 1 + 20 * l, oy + 15, 0x22FFFFFF); // short dividers
 			}
+			return;
 		}
-		if (s == GOLD) {
-			px(ox + 1, oy + 1, 0xFFFFFFFF);
-			px(ox + 22, oy + 1, 0xFFFFFFFF);
+		if (s == INVENTORY) { // a little inventory window
+			box(ox + 1, oy + 1, x1 - 1, oy + 20, 0xFFC6C6C6);
+			ring(ox, oy, x1, oy + 21, 0xFF000000, true);
+			box(ox + 1, oy + 1, x1 - 2, oy + 1, 0xFFFFFFFF);
+			box(ox + 1, oy + 1, ox + 1, oy + 19, 0xFFFFFFFF);
+			box(ox + 2, oy + 20, x1 - 1, oy + 20, 0xFF555555);
+			box(x1 - 1, oy + 2, x1 - 1, oy + 20, 0xFF555555);
 		}
+		if (s == BOLD) {
+			box(ox, oy, x1, oy + 21, 0xE6141418);
+			ring(ox, oy, x1, oy + 21, 0xFF000000, false);
+			ring(ox + 1, oy + 1, x1 - 1, oy + 20, 0xFF000000, false);
+		}
+		for (int l = 0; l < n; ++l) {
+			tile(s, ox + 2 + 20 * l, oy + 2);
+		}
+	}
+
+	/** The selected slot: 24 x 23 at (ox, oy) in colour c (its slot tile is at 3..20, 3..20). */
+	private static void paintSel(int s, int ox, int oy, int c) {
+		int full = argb(c, 0xFF), lite = shade(c, 0.4), dark = shade(c, -0.4), out = shade(c, -0.8);
+		if (s == STRIP) {
+			box(ox + 2, oy + 2, ox + 21, oy + 19, 0x16FFFFFF);
+			box(ox + 3, oy + 20, ox + 20, oy + 21, full);
+			box(ox + 3, oy + 20, ox + 20, oy + 20, lite);
+			return;
+		}
+		if (s == CLEAN || s == TREASURE) {
+			box(ox + 4, oy + 4, ox + 19, oy + 19, argb(c, 0x34));
+			ring(ox + 2, oy + 2, ox + 21, oy + 21, full, true);
+			ring(ox + 3, oy + 3, ox + 20, oy + 20, argb(c, 0x70), true);
+			if (s == CLEAN) {
+				box(ox + 8, oy + 22, ox + 15, oy + 22, full); // a small tab under it
+			} else {
+				px(ox + 1, oy + 1, GOLDL);
+				px(ox + 22, oy + 1, GOLDL);
+				px(ox + 1, oy + 22, GOLDT);
+				px(ox + 22, oy + 22, GOLDT);
+			}
+			return;
+		}
+		if (s == SLIM) {
+			box(ox + 4, oy + 4, ox + 19, oy + 19, argb(c, 0x30));
+			ring(ox + 3, oy + 3, ox + 20, oy + 20, full, false);
+			ring(ox + 2, oy + 2, ox + 21, oy + 21, argb(c, 0x60), true);
+			return;
+		}
+		// Inventory and Bold: a thick frame like the vanilla one, in your colour
+		ring(ox, oy, ox + 23, oy + 22, out, s == INVENTORY);
+		ring(ox + 1, oy + 1, ox + 22, oy + 21, lite, false);
+		ring(ox + 2, oy + 2, ox + 21, oy + 20, full, false);
+		box(ox + 22, oy + 2, ox + 22, oy + 21, dark);
+		box(ox + 2, oy + 21, ox + 22, oy + 21, dark);
+		if (s == BOLD) {
+			ring(ox + 3, oy + 3, ox + 20, oy + 19, 0xFFF4F4F4, false);
+		}
+		box(ox + 4, oy + 4, ox + 19, oy + 19, argb(c, s == INVENTORY ? 0x40 : 0x2C));
 	}
 
 	// ---------------------------------------------------------------- icons (icons.png layout)
@@ -317,11 +324,11 @@ public final class TCHudStyles {
 	private static final int[][] ICO = new int[7][];
 
 	static {
-		ICO[STONE] = new int[] { 0xFF141414, 0xD0393939, 0xD04A4A4A, 0 };
-		ICO[OAK] = new int[] { 0xFF2A190A, 0xD84E3520, 0xD8644629, 0 };
-		ICO[GOLD] = new int[] { 0xFFD49A1C, 0xD82A1D08, 0xD83A2A0E, 0xFF6E4600 };
-		ICO[OBSIDIAN] = new int[] { 0xFF050308, 0xD8261A3A, 0xD8352650, 0 };
-		ICO[GLASS] = new int[] { 0xF0E4F4FA, 0x50CFE8F2, 0x70FFFFFF, 0xFF4E7280 };
+		ICO[CLEAN] = new int[] { 0xFF101216, 0xB01E2128, 0xB02A2E37, 0 };
+		ICO[STRIP] = new int[] { 0xFF101216, 0xB01E2128, 0xB02A2E37, 0 };
+		ICO[INVENTORY] = new int[] { 0xFF1A1A1A, 0xD0373737, 0xD04A4A4A, 0 };
+		ICO[BOLD] = new int[] { 0xFF000000, 0xD81A1A1E, 0xD826262C, 0 };
+		ICO[TREASURE] = new int[] { 0xFFD49A1C, 0xD82A1D08, 0xD83A2A0E, 0xFF6E4600 };
 		ICO[SLIM] = new int[] { 0xFF141414, 0xA0202020, 0xA0303030, 0 };
 	}
 
@@ -400,24 +407,31 @@ public final class TCHudStyles {
 
 	/** The XP bar (182 x 5 at v), in the hotbar's style. full = the filled part. */
 	private static void paintXp(int s, int v, boolean full) {
-		Mat m = MAT[s];
-		for (int y = 0; y < 5; ++y) {
-			for (int x = 0; x < 182; ++x) {
-				int c;
-				boolean edge = x == 0 || x == 181 || y == 0 || y == 4;
-				if (s == SLIM) {
-					if (y == 0 || y == 4) continue;
-					c = full ? (y == 1 ? shade(XP, 0.4) : argb(XP, 0xFF)) : 0x60000000;
-				} else if (edge) {
-					c = m.out;
-				} else if (!full) {
-					c = y == 1 ? m.rimD : pick(m.inn, x >> 1, y, s * 7 + 5) | 0xFF000000;
-				} else {
-					c = y == 1 ? shade(XP, 0.42) : y == 3 ? shade(XP, -0.3) : argb(XP, 0xFF);
-					if (x % 20 == 1 && x > 1 && x < 180) c = shade(XP, -0.45); // notches line up with the slots
-				}
-				px(x, v + y, c);
+		int g = argb(XP, 0xFF), gl = shade(XP, 0.42), gd = shade(XP, -0.3);
+		if (s == CLEAN || s == TREASURE) {
+			box(0, v + 1, 181, v + 3, full ? g : s == TREASURE ? 0xC00E0F13 : 0xA81A1D24);
+			if (full) box(0, v + 1, 181, v + 1, gl);
+			px(0, v + 1, 0);
+			px(181, v + 1, 0);
+			px(0, v + 3, 0);
+			px(181, v + 3, 0);
+			if (s == TREASURE && !full) {
+				box(0, v + 1, 0, v + 3, GOLDT);
+				box(181, v + 1, 181, v + 3, GOLDT);
 			}
+		} else if (s == STRIP) {
+			box(0, v + 2, 181, v + 3, full ? g : 0x90111318);
+			if (full) box(0, v + 2, 181, v + 2, gl);
+		} else if (s == INVENTORY || s == BOLD) {
+			ring(0, v, 181, v + 4, 0xFF000000, s == INVENTORY);
+			box(1, v + 1, 180, v + 3, full ? g : s == INVENTORY ? 0xFF373737 : 0xFF202026);
+			if (full) {
+				box(1, v + 1, 180, v + 1, gl);
+				box(1, v + 3, 180, v + 3, gd);
+			}
+		} else if (s == SLIM) {
+			box(0, v + 1, 181, v + 3, full ? g : 0x60000000);
+			if (full) box(0, v + 1, 181, v + 1, gl);
 		}
 	}
 
