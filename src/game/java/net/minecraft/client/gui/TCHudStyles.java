@@ -9,46 +9,53 @@ import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
 /**
  * Treasure Client 1.7: custom hotbars and health and hunger bars (picked in a Look).
  *
- * Each style comes as a pair with the same name (a Glass hotbar and Glass health bars...), and the
- * two can be mixed. Everything is drawn with plain coloured shapes, inside the cached HUD layers
- * (the hotbar layer is drawn again only when your hotbar changes, the live layer only when your
- * health, food, armor or XP change), so the styles cost nothing per frame.
+ * Six styles, each a hotbar and a matching health and hunger look that can be mixed:
+ * <ul>
+ * <li>Minecraft: the normal game.</li>
+ * <li>Retro: chunky bevelled slots, our own pixel hearts and shanks.</li>
+ * <li>Bold: a thick dark bar, and framed bars that fill in segments (one per heart), easy to read
+ * anywhere.</li>
+ * <li>Framed: separate slot boxes, and the hearts and shanks on a small dark panel.</li>
+ * <li>Modern: a plain dark strip, and smooth bars.</li>
+ * <li>Slim: outlined slots without a background, and small hearts and shanks.</li>
+ * </ul>
+ * Everything sits on whole GUI pixels like the rest of Minecraft (no soft edges). Health is always red,
+ * hunger orange-brown and armor silver, and every row keeps its icon (heart, shank, chestplate, bubble),
+ * so the rows can't be mixed up. The picked colour is only for the hotbar's frame and selected slot.
  *
- * Sizes are in GUI units like the rest of the HUD; thin lines and the rounded corners follow real
- * screen pixels, so they stay sharp at every GUI scale.
+ * All of it is drawn inside the cached HUD layers (the hotbar layer redraws only when your hotbar
+ * changes, the live layer only when health, food, armor or XP change), so it costs no FPS.
  */
 public final class TCHudStyles {
 
 	private TCHudStyles() {
 	}
 
-	public static final int MC = 0, GLASS = 1, CLEAN = 2, NEON = 3, TILES = 4, BUBBLE = 5, RETRO = 6, FADE = 7;
+	public static final int MC = 0, RETRO = 1, BOLD = 2, FRAMED = 3, MODERN = 4, SLIM = 5;
 
 	/** Hotbar style and colour (RGB). */
 	public static int hb = MC, hbCol = 0xFFD76B;
 	/** Health and hunger style, and their colours (RGB). */
-	public static int hh = MC, hpCol = 0xE5383B, foodCol = 0xD08A3A;
+	public static int hh = MC, hpCol = 0xE0303A, foodCol = 0xC77B30;
 	/** Numbers next to the bars (custom styles only). */
 	public static boolean nums = true;
 
-	private static final int GOLD = 0xFFD23F, POISON = 0x8DB23A, WITHER = 0x45454A, HUNGER = 0x7E9C3A;
+	private static final int GOLD = 0xFFD23F, POISON = 0x8DB23A, WITHER = 0x4A4A50, HUNGER = 0x7E9C3A;
 	private static final int ARMOR = 0xC9D5E2, AIR = 0x6CC9FF, XP = 0x8EE04A;
 
 	public static void reset() {
 		hb = MC; hbCol = 0xFFD76B;
-		hh = MC; hpCol = 0xE5383B; foodCol = 0xD08A3A;
+		hh = MC; hpCol = 0xE0303A; foodCol = 0xC77B30;
 		nums = true;
 	}
 
 	private static int style(String v) {
 		switch (v) {
-		case "glass": return GLASS;
-		case "clean": return CLEAN;
-		case "neon": return NEON;
-		case "tiles": return TILES;
-		case "bubble": return BUBBLE;
-		case "retro": return RETRO;
-		case "fade": return FADE;
+		case "retro": case "treasure": return RETRO;
+		case "bold": case "neon": case "glow": return BOLD;
+		case "framed": case "tiles": case "bubble": case "round": return FRAMED;
+		case "modern": case "glass": case "fade": return MODERN;
+		case "slim": case "clean": return SLIM;
 		default: return MC;
 		}
 	}
@@ -67,8 +74,8 @@ public final class TCHudStyles {
 		case "hbStyle": hb = style(v); break;
 		case "hbColor": hbCol = hex(v, 0xFFD76B); break;
 		case "hhStyle": hh = style(v); break;
-		case "hhHp": hpCol = hex(v, 0xE5383B); break;
-		case "hhFood": foodCol = hex(v, 0xD08A3A); break;
+		case "hhHp": hpCol = hex(v, 0xE0303A); break;
+		case "hhFood": foodCol = hex(v, 0xC77B30); break;
 		case "hhNums": nums = v.equals("1"); break;
 		default: return false;
 		}
@@ -89,32 +96,26 @@ public final class TCHudStyles {
 				| ((int) (ag + (bg - ag) * f + 0.5) << 8) | (int) (ab + (bb - ab) * f + 0.5);
 	}
 
-	/** Lighter (f > 0, towards white) or darker (f < 0, towards black), same alpha. */
+	/** Lighter (f > 0) or darker (f < 0), fully opaque. */
 	private static int shade(int c, double f) {
-		int a = c & 0xFF000000;
-		return a | (mix(c | 0xFF000000, f < 0 ? 0xFF000000 : 0xFFFFFFFF, Math.abs(f)) & 0xFFFFFF);
+		return 0xFF000000 | (mix(c | 0xFF000000, f < 0 ? 0xFF000000 : 0xFFFFFFFF, Math.abs(f)) & 0xFFFFFF);
 	}
 
-	// ---------------------------------------------------------------- shapes
+	// ---------------------------------------------------------------- shapes (whole GUI pixels)
 
 	private static WorldRenderer wr;
 	private static boolean open;
-	private static double z, step = 0.5, thin = 0.5;
-	private static double clipL = -1e9, clipR = 1e9;
+	private static double z;
+	private static int clipL = Integer.MIN_VALUE, clipR = Integer.MAX_VALUE;
 
-	private static void begin(int scale, double zz) {
-		scale = Math.max(1, scale);
-		step = Math.max(0.25, 1.0 / scale);
-		thin = scale >= 2 ? Math.max(1, Math.round(scale / 2.0f)) / (double) scale : 1.0;
+	private static void begin(double zz) {
 		z = zz;
-		clipL = -1e9;
-		clipR = 1e9;
+		noClip();
 		GlStateManager.disableTexture2D();
 		GlStateManager.enableBlend();
-		GlStateManager.disableAlpha(); // soft glows are mostly very see-through: don't let the alpha test drop them
+		GlStateManager.disableAlpha(); // see-through dark backgrounds: don't let the alpha test drop them
 		GlStateManager.tryBlendFuncSeparate(RealOpenGLEnums.GL_SRC_ALPHA, RealOpenGLEnums.GL_ONE_MINUS_SRC_ALPHA,
 				RealOpenGLEnums.GL_ONE, RealOpenGLEnums.GL_ZERO);
-		GlStateManager.shadeModel(RealOpenGLEnums.GL_SMOOTH);
 		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 		wr = Tessellator.getInstance().getBuffer();
 		wr.begin(7, DefaultVertexFormats.POSITION_COLOR);
@@ -126,155 +127,50 @@ public final class TCHudStyles {
 			Tessellator.getInstance().draw();
 			open = false;
 		}
-		GlStateManager.shadeModel(RealOpenGLEnums.GL_FLAT);
 		GlStateManager.enableAlpha();
 		GlStateManager.enableTexture2D();
 		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
 	}
 
-	private static void v(double x, double y, int c) {
-		wr.pos(x, y, z).color(c >> 16 & 255, c >> 8 & 255, c & 255, c >>> 24).endVertex();
+	private static void noClip() {
+		clipL = Integer.MIN_VALUE;
+		clipR = Integer.MAX_VALUE;
 	}
 
-	/** A box with a colour at each corner (top-left, top-right, bottom-right, bottom-left), cut to the clip. */
-	private static void quad(double x0, double y0, double x1, double y1, int tl, int tr, int br, int bl) {
-		if (x1 <= x0 || y1 <= y0) {
+	private static void rect(int x0, int y0, int x1, int y1, int c) {
+		if (x0 < clipL) x0 = clipL;
+		if (x1 > clipR) x1 = clipR;
+		if (x1 <= x0 || y1 <= y0 || c >>> 24 == 0) {
 			return;
 		}
-		if (x0 < clipL) {
-			if (x1 <= clipL) return;
-			double f = (clipL - x0) / (x1 - x0);
-			tl = mix(tl, tr, f);
-			bl = mix(bl, br, f);
-			x0 = clipL;
-		}
-		if (x1 > clipR) {
-			if (x0 >= clipR) return;
-			double f = (x1 - clipR) / (x1 - x0);
-			tr = mix(tr, tl, f);
-			br = mix(br, bl, f);
-			x1 = clipR;
-		}
-		if ((tl | tr | br | bl) >>> 24 == 0) {
-			return;
-		}
-		v(x0, y1, bl);
-		v(x1, y1, br);
-		v(x1, y0, tr);
-		v(x0, y0, tl);
+		int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, a = c >>> 24;
+		wr.pos(x0, y1, z).color(r, g, b, a).endVertex();
+		wr.pos(x1, y1, z).color(r, g, b, a).endVertex();
+		wr.pos(x1, y0, z).color(r, g, b, a).endVertex();
+		wr.pos(x0, y0, z).color(r, g, b, a).endVertex();
 	}
 
-	private static void rect(double x0, double y0, double x1, double y1, int c) {
-		quad(x0, y0, x1, y1, c, c, c, c);
+	/** A 1 pixel frame inside the box. */
+	private static void frame(int x0, int y0, int x1, int y1, int c) {
+		rect(x0, y0, x1, y0 + 1, c);
+		rect(x0, y1 - 1, x1, y1, c);
+		rect(x0, y0 + 1, x0 + 1, y1 - 1, c);
+		rect(x1 - 1, y0 + 1, x1, y1 - 1, c);
 	}
 
-	private static double inset(double r, double d) {
-		double k = r - d;
-		return r - Math.sqrt(Math.max(0.0, r * r - k * k));
+	/** A box with its four corner pixels cut off (the Minecraft button shape). */
+	private static void cutBox(int x0, int y0, int x1, int y1, int c) {
+		rect(x0 + 1, y0, x1 - 1, y0 + 1, c);
+		rect(x0, y0 + 1, x1, y1 - 1, c);
+		rect(x0 + 1, y1 - 1, x1 - 1, y1, c);
 	}
 
-	// colours of the box being filled, for the rows of a rounded shape
-	private static double bx0, by0, bx1, by1;
-	private static int ctl, ctr, cbr, cbl;
-
-	private static int at(double x, double y) {
-		double fx = bx1 > bx0 ? Math.max(0, Math.min(1, (x - bx0) / (bx1 - bx0))) : 0;
-		double fy = by1 > by0 ? Math.max(0, Math.min(1, (y - by0) / (by1 - by0))) : 0;
-		return mix(mix(ctl, ctr, fx), mix(cbl, cbr, fx), fy);
-	}
-
-	private static void part(double x0, double y0, double x1, double y1) {
-		quad(x0, y0, x1, y1, at(x0, y0), at(x1, y0), at(x1, y1), at(x0, y1));
-	}
-
-	/** A rounded box filled with up to four corner colours. */
-	private static void fill(double x0, double y0, double x1, double y1, double r, int tl, int tr, int br, int bl) {
-		if (x1 <= x0 || y1 <= y0) {
-			return;
-		}
-		bx0 = x0; by0 = y0; bx1 = x1; by1 = y1;
-		ctl = tl; ctr = tr; cbr = br; cbl = bl;
-		r = Math.max(0, Math.min(r, Math.min(x1 - x0, y1 - y0) / 2));
-		if (r <= 0) {
-			part(x0, y0, x1, y1);
-			return;
-		}
-		for (double d = 0; d < r - 1e-6; d += step) {
-			double e = Math.min(r, d + step), in = inset(r, (d + e) / 2);
-			part(x0 + in, y0 + d, x1 - in, y0 + e);
-			part(x0 + in, y1 - e, x1 - in, y1 - d);
-		}
-		part(x0, y0 + r, x1, y1 - r);
-	}
-
-	private static void fill(double x0, double y0, double x1, double y1, double r, int c) {
-		fill(x0, y0, x1, y1, r, c, c, c, c);
-	}
-
-	/** Top colour to bottom colour. */
-	private static void fillV(double x0, double y0, double x1, double y1, double r, int top, int bot) {
-		fill(x0, y0, x1, y1, r, top, top, bot, bot);
-	}
-
-	/** Left colour to right colour. */
-	private static void fillH(double x0, double y0, double x1, double y1, double r, int left, int right) {
-		fill(x0, y0, x1, y1, r, left, right, right, left);
-	}
-
-	/** The edge of a rounded box, t thick. */
-	private static void ring(double x0, double y0, double x1, double y1, double r, double t, int c) {
-		if (x1 <= x0 || y1 <= y0) {
-			return;
-		}
-		t = Math.min(t, Math.min(x1 - x0, y1 - y0) / 2);
-		r = Math.max(0, Math.min(r, Math.min(x1 - x0, y1 - y0) / 2));
-		double ri = Math.max(0, r - t), band = Math.max(r, t);
-		for (double d = 0; d < band - 1e-6; d += step) {
-			double e = Math.min(band, d + step), m = (d + e) / 2;
-			double io = m < r ? inset(r, m) : 0;
-			if (m < t) {
-				rect(x0 + io, y0 + d, x1 - io, y0 + e, c);
-				rect(x0 + io, y1 - e, x1 - io, y1 - d, c);
-			} else {
-				double ii = m - t < ri ? inset(ri, m - t) : 0;
-				rect(x0 + io, y0 + d, x0 + t + ii, y0 + e, c);
-				rect(x1 - t - ii, y0 + d, x1 - io, y0 + e, c);
-				rect(x0 + io, y1 - e, x0 + t + ii, y1 - d, c);
-				rect(x1 - t - ii, y1 - e, x1 - io, y1 - d, c);
-			}
-		}
-		rect(x0, y0 + band, x0 + t, y1 - band, c);
-		rect(x1 - t, y0 + band, x1, y1 - band, c);
-	}
-
-	/** A soft glow around a rounded box: rings that fade out. */
-	private static void glow(double x0, double y0, double x1, double y1, double r, int rgb, int a, int layers) {
-		double g = 0.75;
-		for (int k = 0; k < layers; ++k) {
-			double o = k * g;
-			ring(x0 - o - g, y0 - o - g, x1 + o + g, y1 + o + g, r + o + g, g, argb(rgb, a >> k));
-		}
-	}
-
-	private static void disc(double cx, double cy, double rad, int c) {
-		for (double d = -rad; d < rad - 1e-6; d += step) {
-			double e = Math.min(rad, d + step), m = (d + e) / 2, hw = Math.sqrt(Math.max(0, rad * rad - m * m));
-			rect(cx - hw, cy + d, cx + hw, cy + e, c);
-		}
-	}
-
-	private static void discRing(double cx, double cy, double rad, double t, int c) {
-		double ri = rad - t;
-		for (double d = -rad; d < rad - 1e-6; d += step) {
-			double e = Math.min(rad, d + step), m = (d + e) / 2, ho = Math.sqrt(Math.max(0, rad * rad - m * m));
-			if (Math.abs(m) >= ri) {
-				rect(cx - ho, cy + d, cx + ho, cy + e, c);
-			} else {
-				double hi = Math.sqrt(Math.max(0, ri * ri - m * m));
-				rect(cx - ho, cy + d, cx - hi, cy + e, c);
-				rect(cx + hi, cy + d, cx + ho, cy + e, c);
-			}
-		}
+	/** A 1 pixel frame with cut corners, inside the box. */
+	private static void cutFrame(int x0, int y0, int x1, int y1, int c) {
+		rect(x0 + 1, y0, x1 - 1, y0 + 1, c);
+		rect(x0 + 1, y1 - 1, x1 - 1, y1, c);
+		rect(x0, y0 + 1, x0 + 1, y1 - 1, c);
+		rect(x1 - 1, y0 + 1, x1, y1 - 1, c);
 	}
 
 	// ---------------------------------------------------------------- hotbar
@@ -284,102 +180,90 @@ public final class TCHudStyles {
 	 * cx = middle of the screen, h = screen height, off = offhand slot (-1 left, 1 right, 0 none).
 	 */
 	public static void drawHotbar(int cx, int h, int sel, int off, int scale) {
-		begin(scale, -90.0D);
+		begin(-90.0D);
 		int s = hb, hc = hbCol;
-		double top = h - 21, bot = h - 1;
-		// the bar behind the slots
-		switch (s) {
-		case CLEAN:
-			fill(cx - 91, top, cx + 91, bot, 2.5, 0x66000000);
-			break;
-		case NEON:
-			fill(cx - 91.5, top - 0.5, cx + 91.5, bot + 0.5, 3, 0xC8090B12);
-			ring(cx - 91.5, top - 0.5, cx + 91.5, bot + 0.5, 3, thin, argb(hc, 0x55));
-			break;
-		case FADE:
-			fillV(cx - 91, h - 22, cx + 91, h, 0, argb(hc, 0), argb(shade(hc, -0.72), 0xB4));
-			rect(cx - 91, h - 0.5 - thin, cx + 91, h - 0.5, argb(hc, 0x40));
-			break;
-		default:
-			break;
+		if (s == BOLD) {
+			strip(cx - 91, h, 9, true);
+		} else if (s == MODERN) {
+			strip(cx - 91, h, 9, false);
 		}
 		for (int l = 0; l < 9; ++l) {
-			slot(s, hc, cx - 80 + l * 20, h - 11, l == sel);
+			slot(s, hc, cx - 80 + l * 20, h, l == sel);
 		}
 		if (off != 0) {
-			double ox = off < 0 ? cx - 109 : cx + 109;
-			if (s == CLEAN) {
-				fill(ox - 10, top, ox + 10, bot, 2.5, 0x66000000);
-			} else if (s == NEON) {
-				fill(ox - 10.5, top - 0.5, ox + 10.5, bot + 0.5, 3, 0xC8090B12);
-				ring(ox - 10.5, top - 0.5, ox + 10.5, bot + 0.5, 3, thin, argb(hc, 0x55));
-			} else if (s == FADE) {
-				fillV(ox - 10, h - 22, ox + 10, h, 0, argb(hc, 0), argb(shade(hc, -0.72), 0xB4));
+			int ox = off < 0 ? cx - 109 : cx + 109;
+			if (s == BOLD) {
+				strip(ox - 11, h, 1, true);
+			} else if (s == MODERN) {
+				strip(ox - 11, h, 1, false);
 			}
-			slot(s, hc, ox, h - 11, false);
+			slot(s, hc, ox, h, false);
 		}
 		end();
 	}
 
-	/** One slot, centred on (x, y): the game draws the 16x16 item in the middle. */
-	private static void slot(int s, int hc, double x, double y, boolean on) {
+	/** The bar behind n slots (Bold: dark with a black frame and dividers; Modern: a plain dark strip). */
+	private static void strip(int x, int h, int n, boolean bold) {
+		int x1 = x + n * 20 + 2;
+		if (bold) {
+			rect(x + 1, h - 21, x1 - 1, h - 1, 0xE6141418);
+			frame(x, h - 22, x1, h, 0xFF000000);
+			rect(x + 1, h - 21, x1 - 1, h - 20, 0x30FFFFFF);
+			for (int l = 1; l < n; ++l) {
+				rect(x + 1 + l * 20, h - 21, x + 2 + l * 20, h - 1, 0xFF000000);
+			}
+		} else {
+			rect(x, h - 22, x1, h, 0xA0101014);
+			frame(x, h - 22, x1, h, 0x34FFFFFF);
+		}
+	}
+
+	/** One slot, centred on x (the game draws the 16x16 item at x-8..x+8, h-19..h-3). */
+	private static void slot(int s, int hc, int x, int h, boolean on) {
 		switch (s) {
-		case GLASS: {
-			double a = x - 9.5, b = y - 9.5, c = x + 9.5, d = y + 9.5;
-			fill(a, b, c, d, 2.5, on ? argb(shade(hc, -0.35), 0x78) : 0x42000000);
-			fillV(a, b, c, d, 2.5, 0x26FFFFFF, 0x05FFFFFF);
-			ring(a, b, c, d, 2.5, on ? thin * 2 : thin, on ? argb(hc, 0xFF) : 0x3CFFFFFF);
-			break;
-		}
-		case CLEAN:
-			if (on) {
-				fill(x - 10, y - 10, x + 10, y + 10, 2.5, 0x18FFFFFF);
-				fill(x - 6, y + 7.5, x + 6, y + 9, 0.75, argb(hc, 0xFF));
-			}
-			break;
-		case NEON:
-			if (on) {
-				double a = x - 9.5, b = y - 9.5, c = x + 9.5, d = y + 9.5;
-				glow(a, b, c, d, 2.5, hc, 0x46, 3);
-				fill(a, b, c, d, 2.5, argb(hc, 0x26));
-				ring(a, b, c, d, 2.5, 1, argb(shade(hc, 0.25), 0xFF));
-			}
-			break;
-		case TILES:
-			if (on) {
-				fillV(x - 10, y - 10, x + 10, y + 10, 2, argb(hc, 0xC0), argb(shade(hc, -0.45), 0x90));
-				ring(x - 10, y - 10, x + 10, y + 10, 2, thin, 0x70FFFFFF);
-			} else {
-				fill(x - 9, y - 9, x + 9, y + 9, 1.5, 0x8C000000);
-				rect(x - 7.5, y - 9, x + 7.5, y - 9 + thin, 0x22FFFFFF);
-			}
-			break;
-		case BUBBLE:
-			if (on) {
-				disc(x, y, 10, argb(shade(hc, -0.3), 0x80));
-				discRing(x, y, 10, 1, argb(hc, 0xFF));
-			} else {
-				disc(x, y, 9.5, 0x70000000);
-				discRing(x, y, 9.5, thin, 0x30FFFFFF);
-			}
-			break;
 		case RETRO: {
-			double a = x - 10, b = y - 10, c = x + 10, d = y + 10;
-			fill(a + 1, b + 1, c - 1, d - 1, 0, on ? argb(shade(hc, -0.55), 0xD8) : 0xC0383840);
-			rect(a + 1, b + 1, c - 1, b + 2, on ? argb(shade(hc, 0.4), 0x90) : 0x40FFFFFF);
-			rect(a + 1, b + 2, a + 2, d - 1, on ? argb(shade(hc, 0.4), 0x90) : 0x40FFFFFF);
-			rect(a + 2, d - 2, c - 1, d - 1, 0x60000000);
-			rect(c - 2, b + 2, c - 1, d - 2, 0x60000000);
-			ring(a, b, c, d, 0, 1, 0xFF101014);
+			int a = x - 10, b = h - 21, c = x + 10, d = h - 1;
+			rect(a + 1, b + 1, c - 1, d - 1, on ? argb(shade(hc, -0.6), 0xE0) : 0xC8383840);
+			int lite = on ? argb(shade(hc, 0.3), 0xA0) : 0x40FFFFFF;
+			rect(a + 1, b + 1, c - 1, b + 2, lite);
+			rect(a + 1, b + 2, a + 2, d - 1, lite);
+			rect(a + 2, d - 2, c - 1, d - 1, 0x70000000);
+			rect(c - 2, b + 2, c - 1, d - 2, 0x70000000);
+			frame(a, b, c, d, 0xFF101014);
 			if (on) {
-				ring(a - 1, b - 1, c + 1, d + 1, 0, 1.5, argb(hc, 0xFF));
+				frame(a - 1, b - 1, c + 1, d + 1, argb(hc, 0xFF));
+				frame(a, b, c, d, argb(hc, 0xFF));
 			}
 			break;
 		}
-		case FADE:
+		case BOLD:
 			if (on) {
-				fillV(x - 10, y - 11, x + 10, y + 11, 0, argb(hc, 0), argb(hc, 0x9C));
-				rect(x - 10, y + 9.5, x + 10, y + 11, argb(shade(hc, 0.2), 0xFF));
+				rect(x - 9, h - 21, x + 10, h - 1, argb(hc, 0x50));
+				frame(x - 11, h - 23, x + 12, h + 1, 0xFF000000);
+				frame(x - 10, h - 22, x + 11, h, argb(hc, 0xFF));
+				frame(x - 9, h - 21, x + 10, h - 1, argb(hc, 0xFF));
+			}
+			break;
+		case FRAMED: {
+			int a = x - 9, b = h - 20, c = x + 9, d = h - 2;
+			cutBox(a, b, c, d, on ? argb(shade(hc, -0.62), 0xE6) : 0xC01A1A1E);
+			rect(a + 1, b + 1, c - 1, b + 2, on ? argb(shade(hc, 0.25), 0x90) : 0x30FFFFFF);
+			rect(a + 1, d - 2, c - 1, d - 1, 0x50000000);
+			cutFrame(a - 1, b - 1, c + 1, d + 1, on ? argb(hc, 0xFF) : 0xE0000000);
+			break;
+		}
+		case MODERN:
+			if (on) {
+				rect(x - 9, h - 21, x + 9, h - 1, 0x22FFFFFF);
+				frame(x - 10, h - 22, x + 10, h, argb(hc, 0xFF));
+				rect(x - 9, h - 3, x + 9, h - 1, argb(hc, 0xFF));
+			}
+			break;
+		case SLIM:
+			rect(x - 8, h - 19, x + 8, h - 3, on ? argb(hc, 0x40) : 0x30000000);
+			frame(x - 9, h - 20, x + 9, h - 2, on ? argb(hc, 0xFF) : 0x66FFFFFF);
+			if (on) {
+				rect(x - 4, h - 1, x + 4, h, argb(hc, 0xFF));
 			}
 			break;
 		default:
@@ -389,38 +273,31 @@ public final class TCHudStyles {
 
 	/** The XP bar under a custom hotbar (x = left end, y = top of the vanilla bar, 182 x 5). */
 	public static void drawXp(int x, int y, float xp, int scale) {
-		begin(scale, 0.0D);
-		double x1 = x + 182, f = x + 182 * Math.max(0, Math.min(1, xp));
+		begin(0.0D);
+		int x1 = x + 182, f = x + Math.round(182 * Math.max(0, Math.min(1, xp)));
 		switch (hb) {
-		case GLASS:
-			fill(x, y + 0.5, x1, y + 4.5, 2, 0x50000000);
-			fill(x, y + 0.5, f, y + 4.5, 2, argb(XP, 0xFF));
-			fillV(x, y + 0.5, f, y + 2.5, 1.5, 0x50FFFFFF, 0x10FFFFFF);
-			ring(x, y + 0.5, x1, y + 4.5, 2, thin, 0x30FFFFFF);
-			break;
-		case CLEAN:
-			fill(x, y + 2, x1, y + 3.5, 0.75, 0x60000000);
-			fill(x, y + 2, f, y + 3.5, 0.75, argb(XP, 0xFF));
-			break;
-		case NEON:
-			fill(x, y + 1, x1, y + 4, 1.5, 0xB0090B12);
-			if (f > x + 1) glow(x, y + 1, f, y + 4, 1.5, XP, 0x40, 2);
-			fill(x, y + 1, f, y + 4, 1.5, argb(shade(XP, 0.2), 0xFF));
-			break;
-		case TILES:
-		case BUBBLE:
-			fill(x, y + 1, x1, y + 4, hb == BUBBLE ? 1.5 : 0.75, 0x8C000000);
-			fillV(x, y + 1, f, y + 4, hb == BUBBLE ? 1.5 : 0.75, argb(shade(XP, 0.25), 0xFF), argb(shade(XP, -0.15), 0xFF));
-			break;
 		case RETRO:
-			rect(x + 1, y + 1, x1 - 1, y + 4, 0xC0383840);
-			rect(x + 1, y + 1, f - 1, y + 4, argb(XP, 0xFF));
-			rect(x + 1, y + 1, f - 1, y + 2, argb(shade(XP, 0.45), 0xFF));
-			ring(x, y, x1, y + 5, 0, 1, 0xFF101014);
+			rect(x + 1, y + 1, x1 - 1, y + 4, 0xC8383840);
+			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 4, argb(XP, 0xFF));
+			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 2, shade(XP, 0.45));
+			frame(x, y, x1, y + 5, 0xFF101014);
 			break;
-		case FADE:
-			fill(x, y + 1, x1, y + 4, 1.5, 0x60000000);
-			fillH(x, y + 1, f, y + 4, 1.5, argb(shade(XP, -0.3), 0xFF), argb(shade(XP, 0.3), 0xFF));
+		case BOLD:
+		case FRAMED:
+			rect(x + 1, y + 1, x1 - 1, y + 4, 0xFF222226);
+			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 4, argb(XP, 0xFF));
+			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 2, shade(XP, 0.4));
+			rect(x + 1, y + 3, Math.min(f, x1 - 1), y + 4, shade(XP, -0.25));
+			if (hb == BOLD) frame(x, y, x1, y + 5, 0xFF000000); else cutFrame(x, y, x1, y + 5, 0xFF000000);
+			break;
+		case MODERN:
+			rect(x, y + 1, x1, y + 4, 0x90000000);
+			rect(x, y + 1, f, y + 4, argb(XP, 0xFF));
+			rect(x, y + 1, f, y + 2, shade(XP, 0.35));
+			break;
+		case SLIM:
+			rect(x, y + 2, x1, y + 4, 0x80000000);
+			rect(x, y + 2, f, y + 4, argb(XP, 0xFF));
 			break;
 		default:
 			break;
@@ -430,16 +307,22 @@ public final class TCHudStyles {
 
 	// ---------------------------------------------------------------- health and hunger
 
+	// 9x9 icons (O = outline, r = colour, w = shine, b = bone)
 	private static final String[] HEART = { ".OO...OO.", "OrrO.OrrO", "OrwrOrrrO", "OrrrrrrrO", "OrrrrrrrO", ".OrrrrrO.",
 			"..OrrrO..", "...OrO...", "....O...." };
 	private static final String[] FOOD = { "....OOO..", "...OrrrO.", "..OrrwrrO", "..OrrrrrO", "..OrrrrO.", ".OOrrrO..",
 			"ObwOOO...", "ObbO.....", ".OO......" };
-	private static final String[] SHIELD = { ".OOOOOOO.", "OrrrrrrrO", "OrwrrrrrO", "OrwrrrrrO", "OrrrrrrrO", ".OrrrrrO.",
-			".OrrrrrO.", "..OrrrO..", "...OOO..." };
-	private static final String[] BUBBLES = { "..OOOOO..", ".OrrrrrO.", "OrwwrrrrO", "OrwrrrrrO", "OrrrrrrrO", "OrrrrrrrO",
+	private static final String[] CHEST = { ".OO...OO.", "OrrOOOrrO", "OrwrrrrrO", "OOrwrrrOO", ".OrrrrrO.", ".OrrrrrO.",
+			".OrrrrrO.", ".OrrrrrO.", ".OOOOOOO." };
+	private static final String[] BUBBLE = { "..OOOOO..", ".OrrrrrO.", "OrwwrrrrO", "OrwrrrrrO", "OrrrrrrrO", "OrrrrrrrO",
 			"OrrrrrrrO", ".OrrrrrO.", "..OOOOO.." };
+	// 7x7 icons for Slim
+	private static final String[] HEART7 = { ".OO.OO.", "OrrOrrO", "OwrrrrO", "OrrrrrO", ".OrrrO.", "..OrO..", "...O..." };
+	private static final String[] FOOD7 = { "...OOO.", "..OrrrO", "..OrwrO", ".OOrrrO", "ObwOOO.", "ObbO...", ".OO...." };
+	private static final String[] CHEST7 = { "OO...OO", "OrOOOrO", "OwrrrrO", ".OrrrO.", ".OrrrO.", ".OrrrO.", ".OOOOO." };
+	private static final String[] BUBBLE7 = { ".OOOOO.", "OwwrrrO", "OwrrrrO", "OrrrrrO", "OrrrrrO", "OrrrrrO", ".OOOOO." };
 
-	// the parts of one bar: from..to (0..1 along the bar) in a colour; drawn in order
+	// the parts of one row: from..to (0..1 along the row, from where it starts filling) in a colour
 	private static final double[] pa = new double[4], pb = new double[4];
 	private static final int[] pc = new int[4];
 	private static int pn;
@@ -454,79 +337,60 @@ public final class TCHudStyles {
 
 	/**
 	 * Draws hearts, food, armor and air in the chosen style instead of the vanilla icons.
-	 * hp = health points (0..), last = health before the last hit, blink = the "just hurt" blink,
-	 * left/right = the bars' outer ends (like vanilla), y = top of the bottom row.
+	 * hp = health points, last = health before the last hit, blink = the "just hurt" blink,
+	 * left/right = the rows' outer ends (like vanilla), y = top of the bottom row.
 	 */
 	public static void drawStats(GuiIngame gui, net.minecraft.entity.player.EntityPlayer p, int scale, int hp,
 			int last, boolean blink, int absorb, float maxHp, int armor, int food, float sat, boolean showFood,
 			boolean satShown, int air, int left, int right, int y, int ticks) {
-		begin(scale, 0.0D);
+		begin(0.0D);
 		int s = hh;
 		double total = Math.max(1, maxHp + absorb);
 		boolean poison = p.isPotionActive(net.minecraft.init.MobEffects.POISON);
 		boolean wither = !poison && p.isPotionActive(net.minecraft.init.MobEffects.WITHER);
 		int hc = poison ? POISON : wither ? WITHER : hpCol;
 		if (hp <= 4 && (ticks / 3) % 2 == 0) {
-			hc = shade(hc, 0.35); // low health: the bar flashes, like the vanilla hearts shake
+			hc = shade(hc, 0.35) & 0xFFFFFF; // low health: the row flashes, like the vanilla hearts shake
 		}
+		boolean regen = p.isPotionActive(net.minecraft.init.MobEffects.REGENERATION) && hp > 0;
+		int wave = regen ? (ticks % 20) / 2 : -1; // regeneration: a light runs along the filled part
 		// health
 		pn = 0;
 		part(0, hp / total, argb(hc, 0xFF));
 		part(hp / total, (hp + absorb) / total, argb(GOLD, 0xFF));
 		if (blink && last > hp) {
-			part(hp / total, Math.min(last, maxHp) / total, 0xD8FFFFFF);
+			part(hp / total, Math.min(last, maxHp) / total, 0xFFF4F4F4);
 		}
-		bar(s, left, y, false, hc, HEART);
-		if (p.isPotionActive(net.minecraft.init.MobEffects.REGENERATION) && hp > 0) {
-			// regeneration: a light moving along the filled part of the bar (bar styles), or the
-			// filled icons gently brightening one after another (Bubble and Retro, like vanilla's wave)
-			double w = 81 * hp / total, sx = left + ((ticks % 20) / 20.0) * Math.max(1, w);
-			double t0 = s == CLEAN ? 4.5 : s == TILES ? 1 : s == FADE ? 1.5 : 2, t1 = s == CLEAN ? 7 : s == TILES ? 8 : s == FADE ? 7.5 : 7;
-			clipL = left;
-			clipR = left + w;
-			if (s == BUBBLE || s == RETRO) {
-				int g = (ticks % 20) / 2;
-				if (g * 8.1 < w) {
-					double c = left + g * 8.1 + 4.05;
-					disc(c, y + 4.5, 2.6, 0x60FFFFFF);
-				}
-			} else {
-				fillH(sx - 6, y + t0, sx, y + t1, 0, 0x00FFFFFF, 0x50FFFFFF);
-				fillH(sx, y + t0, sx + 6, y + t1, 0, 0x50FFFFFF, 0x00FFFFFF);
-			}
-			clipL = -1e9;
-			clipR = 1e9;
-		}
-		// armor, over the health bar
+		row(s, left, y, false, hc, HEART, HEART7, wave, hp / total);
+		// armor, over the health
 		if (armor > 0) {
 			pn = 0;
 			part(0, Math.min(20, armor) / 20.0, argb(ARMOR, 0xFF));
-			bar(s, left, y - 10, false, ARMOR, SHIELD);
+			row(s, left, y - 10, false, ARMOR, CHEST, CHEST7, -1, 0);
 		}
 		if (showFood) {
-			boolean hunger = p.isPotionActive(net.minecraft.init.MobEffects.HUNGER);
-			int fc = hunger ? HUNGER : foodCol;
+			int fc = p.isPotionActive(net.minecraft.init.MobEffects.HUNGER) ? HUNGER : foodCol;
 			pn = 0;
 			part(0, food / 20.0, argb(fc, 0xFF));
-			bar(s, right - 81, y, true, fc, FOOD);
+			row(s, right - 81, y, true, fc, FOOD, FOOD7, -1, 0);
 			if (satShown && sat > 0) {
-				// Saturation Display: a gold line along the bottom of the food bar
-				double sf = Math.min(20, sat) / 20.0 * 81;
-				rect(right - sf, y + 8, right, y + 9, argb(GOLD, 0xE0));
+				// Saturation Display: a gold line under the food, as long as your saturation
+				int sf = (int) Math.round(Math.min(20, sat) / 20.0 * 81);
+				rect(right - sf, y + 9, right, y + 10, argb(GOLD, 0xFF));
 			}
 		}
 		if (air >= 0) {
 			pn = 0;
-			part(0, Math.min(300, air) / 300.0, argb(AIR, 0xFF));
-			bar(s, right - 81, y - 10, true, AIR, BUBBLES);
+			part(0, Math.max(0, Math.min(300, air)) / 300.0, argb(AIR, 0xFF));
+			row(s, right - 81, y - 10, true, AIR, BUBBLE, BUBBLE7, -1, 0);
 		}
 		end();
 		if (nums) {
 			FontRenderer fr = gui.getFontRenderer();
 			String h1 = half(hp), h2 = absorb > 0 ? "+" + half(absorb) : "";
 			int w = fr.getStringWidth(h1) + fr.getStringWidth(h2);
-			float tx = left - 3 - w;
-			fr.drawStringWithShadow(h1, tx, y + 1, 0xFF000000 | shade(hc | 0xFF000000, 0.55));
+			int tx = left - 3 - w;
+			fr.drawStringWithShadow(h1, tx, y + 1, shade(hc, 0.5));
 			if (!h2.isEmpty()) {
 				fr.drawStringWithShadow(h2, tx + fr.getStringWidth(h1), y + 1, 0xFF000000 | GOLD);
 			}
@@ -535,7 +399,7 @@ public final class TCHudStyles {
 				fr.drawStringWithShadow(a, left - 3 - fr.getStringWidth(a), y - 9, 0xFFE4ECF3);
 			}
 			if (showFood) {
-				fr.drawStringWithShadow(half(food), right + 3, y + 1, 0xFF000000 | shade(foodCol | 0xFF000000, 0.55));
+				fr.drawStringWithShadow(half(food), right + 3, y + 1, shade(foodCol, 0.5));
 			}
 		}
 		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
@@ -547,140 +411,71 @@ public final class TCHudStyles {
 	}
 
 	/**
-	 * One 81 x 9 bar at (x, y) with the parts set by part(...). mir = fills from the right end
-	 * (food and air, like vanilla). base = the bar's colour, icon = the pixel icon for Retro.
+	 * One 81 x 9 row at (x, y) with the parts set by part(...). mir = fills from the right end (food and
+	 * air, like vanilla). base = its colour, big/small = its icon, wave = icon lifted by regeneration
+	 * (-1 none), filled = how far the main part reaches (for the regeneration light on bars).
 	 */
-	private static void bar(int s, double x, double y, boolean mir, int base, String[] icon) {
-		double x1 = x + 81;
+	private static void row(int s, int x, int y, boolean mir, int base, String[] big, String[] small, int wave,
+			double filled) {
 		switch (s) {
-		case GLASS:
-			fill(x, y + 0.5, x1, y + 8.5, 2.5, 0x48000000);
-			for (int k = 0; k < pn; ++k) {
-				spanFill(x + 1.5, x1 - 1.5, y + 2, y + 7, 1.5, mir, k, 0.3, 0.0);
-			}
-			fillV(x + 1, y + 1, x1 - 1, y + 4.5, 2, 0x20FFFFFF, 0x04FFFFFF);
-			ring(x, y + 0.5, x1, y + 8.5, 2.5, thin, 0x36FFFFFF);
-			break;
-		case CLEAN:
-			fill(x, y + 4.5, x1, y + 7, 1.25, 0x66000000);
-			for (int k = 0; k < pn; ++k) {
-				spanFill(x, x1, y + 4.5, y + 7, 1.25, mir, k, 0.15, 0.0);
-			}
-			for (int k = 1; k < 10; ++k) { // a notch every heart, so you can still count them
-				double tx = x + k * 8.1;
-				rect(tx - thin / 2, y + 4.5, tx + thin / 2, y + 7, 0xA0000000);
-			}
-			break;
-		case NEON:
-			fill(x - 0.5, y + 0.5, x1 + 0.5, y + 8.5, 2, 0xB809090F);
-			for (int k = 0; k < pn; ++k) {
-				double a = pos(x, mir, pa[k], pb[k], true), b = pos(x, mir, pa[k], pb[k], false);
-				if (k == 0 && b - a > 1) glow(a + 0.5, y + 2, b - 0.5, y + 7, 1, pc[k] & 0xFFFFFF, 0x34, 2);
-			}
-			for (int g = 0; g < 10; ++g) {
-				double a = x + g * 8.1 + 0.7, b = x + (g + 1) * 8.1 - 0.7;
-				fill(a, y + 2, b, y + 7, 1, argb(base, 0x2A));
-				segFill(x, a, b, y + 2, y + 7, 1, mir, 0.3, 0.0);
-			}
-			break;
-		case TILES:
-			for (int g = 0; g < 10; ++g) {
-				double a = x + g * 8.1 + 0.5, b = x + (g + 1) * 8.1 - 0.5;
-				fill(a, y + 1, b, y + 8, 1.25, 0x8C000000);
-				segFill(x, a, b, y + 1, y + 8, 1.25, mir, 0.3, -0.12);
-				rect(a + 1, y + 1, b - 1, y + 1 + thin, 0x24FFFFFF);
-			}
-			break;
-		case BUBBLE:
-			for (int g = 0; g < 10; ++g) {
-				double c = x + g * 8.1 + 4.05, cy = y + 4.5;
-				disc(c, cy, 3.7, 0x8C000000);
-				for (int k = 0; k < pn; ++k) {
-					clipTo(x, mir, k);
-					disc(c, cy, 3.7, pc[k]);
-					disc(c - 1.2, cy - 1.2, 1.1, 0x70FFFFFF);
-					clipL = -1e9;
-					clipR = 1e9;
-				}
-			}
-			break;
 		case RETRO:
-			for (int g = 0; g < 10; ++g) {
-				double ix = mir ? x1 - 9 - g * 8 : x + g * 8;
-				icon(icon, ix, y, base, g, mir, x);
-			}
+			icons(big, 9, x, y, mir, base, wave, false);
 			break;
-		case FADE:
-			fill(x, y + 1.5, x1, y + 7.5, 3, 0x5A000000);
-			for (int k = 0; k < pn; ++k) {
-				double a = pos(x, mir, pa[k], pb[k], true), b = pos(x, mir, pa[k], pb[k], false);
-				int c = pc[k];
-				int lo = shade(c, -0.3), hi = shade(c, 0.28);
-				if (mir) fillH(a, y + 1.5, b, y + 7.5, 3, hi, lo); else fillH(a, y + 1.5, b, y + 7.5, 3, lo, hi);
-				fillV(a + 1, y + 2, b - 1, y + 4.5, 1.5, 0x40FFFFFF, 0x00FFFFFF);
-			}
+		case FRAMED:
+			// a dark panel behind each row (rows sit 10 pixels apart, so the panels just touch)
+			cutBox(x - 2, y - 1, x + 83, y + 9, 0xB8101014);
+			rect(x - 1, y - 1, x + 82, y, 0x2CFFFFFF);
+			icons(big, 9, x, y, mir, base, wave, false);
+			break;
+		case SLIM:
+			icons(small, 7, x, y + 2, mir, base, wave, true);
+			break;
+		case BOLD:
+		case MODERN:
+			bar(s, x, y, mir, base, big, wave >= 0 ? (ticks20(wave)) : -1, filled);
 			break;
 		default:
 			break;
 		}
 	}
 
-	/** Screen x of a part's start (lo = true) or end along a bar at x. */
-	private static double pos(double x, boolean mir, double a, double b, boolean lo) {
-		return mir ? (lo ? x + 81 - b * 81 : x + 81 - a * 81) : (lo ? x + a * 81 : x + b * 81);
+	private static double ticks20(int wave) {
+		return wave / 10.0;
 	}
 
-	private static void clipTo(double x, boolean mir, int k) {
-		clipL = pos(x, mir, pa[k], pb[k], true);
-		clipR = pos(x, mir, pa[k], pb[k], false);
-	}
-
-	/** A part as its own rounded bar inside x0..x1 (a gentle top-to-bottom shine). */
-	private static void spanFill(double x0, double x1, double y0, double y1, double r, boolean mir, int k, double up,
-			double down) {
-		double w = x1 - x0, a = mir ? x1 - pb[k] * w : x0 + pa[k] * w, b = mir ? x1 - pa[k] * w : x0 + pb[k] * w;
-		fillV(a, y0, b, y1, r, shade(pc[k], up), shade(pc[k], down));
-	}
-
-	/** Fills the parts of one segment a..b (the parts cut it where they end). */
-	private static void segFill(double x, double a, double b, double y0, double y1, double r, boolean mir, double up,
-			double down) {
-		for (int k = 0; k < pn; ++k) {
-			clipTo(x, mir, k);
-			fillV(a, y0, b, y1, r, shade(pc[k], up), shade(pc[k], down));
-		}
-		clipL = -1e9;
-		clipR = 1e9;
-	}
-
-	/** A 9x9 pixel icon: filled where the parts reach, dark where they don't. */
-	private static void icon(String[] m, double ix, double y, int base, int g, boolean mir, double x) {
-		int dark = 0xFF000000 | shade(base | 0xFF000000, -0.82) & 0xFFFFFF;
-		for (int j = 0; j < 9; ++j) {
-			String row = m[j];
-			int i = 0;
-			while (i < 9) {
-				char ch = row.charAt(i);
-				if (ch == '.') {
-					++i;
-					continue;
+	/** Ten icons in a row, each filled as far as the parts reach (half icons show half). */
+	private static void icons(String[] m, int n, int x, int y, boolean mir, int base, int wave, boolean slim) {
+		int dark = shade(base, -0.82);
+		for (int g = 0; g < 10; ++g) {
+			int ix = mir ? x + 81 - (slim ? 8 : 9) - g * 8 : x + g * 8;
+			int iy = g == wave ? y - 1 : y;
+			for (int j = 0; j < n; ++j) {
+				String rw = m[j];
+				int i = 0;
+				while (i < n) {
+					char ch = rw.charAt(i);
+					if (ch == '.') {
+						++i;
+						continue;
+					}
+					int c = pix(ch, g, i, n, mir, dark);
+					int e = i + 1;
+					while (e < n && rw.charAt(e) != '.' && pix(rw.charAt(e), g, e, n, mir, dark) == c) {
+						++e;
+					}
+					rect(ix + i, iy + j, ix + e, iy + j + 1, c);
+					i = e;
 				}
-				int c = pix(ch, ix + i, base, mir, x, dark);
-				int e = i + 1;
-				while (e < 9 && row.charAt(e) != '.' && pix(row.charAt(e), ix + e, base, mir, x, dark) == c) {
-					++e;
-				}
-				rect(ix + i, y + j, ix + e, y + j + 1, c);
-				i = e;
 			}
 		}
 	}
 
-	private static int pix(char ch, double px, int base, boolean mir, double x, int dark) {
+	/** The colour of one icon pixel: icon g of 10, column i of n. */
+	private static int pix(char ch, int g, int i, int n, boolean mir, int dark) {
 		if (ch == 'O') {
 			return dark;
 		}
-		double u = mir ? (x + 81 - (px + 0.5)) / 81 : (px + 0.5 - x) / 81;
+		double u = (g + ((mir ? n - 1 - i : i) + 0.5) / n) / 10.0;
 		int c = 0;
 		for (int k = 0; k < pn; ++k) {
 			if (u >= pa[k] && u < pb[k]) {
@@ -688,10 +483,75 @@ public final class TCHudStyles {
 			}
 		}
 		if (c == 0) {
-			return ch == 'b' ? 0xFF6B6359 : 0xB0201A1C; // empty
+			return ch == 'b' ? 0xFF5E5850 : 0xC0262224; // empty
 		}
-		if (ch == 'w') return 0xFF000000 | shade(c, 0.6);
+		if (ch == 'w') return shade(c, 0.6);
 		if (ch == 'b') return 0xFFF2EBDD;
 		return c;
+	}
+
+	/** One icon, always filled (the label at the end of a bar). */
+	private static void icon(String[] m, int ix, int iy, int base) {
+		int dark = shade(base, -0.82), col = argb(base, 0xFF);
+		for (int j = 0; j < 9; ++j) {
+			String rw = m[j];
+			for (int i = 0; i < 9; ++i) {
+				char ch = rw.charAt(i);
+				if (ch != '.') {
+					rect(ix + i, iy + j, ix + i + 1, iy + j + 1,
+							ch == 'O' ? dark : ch == 'w' ? shade(base, 0.6) : ch == 'b' ? 0xFFF2EBDD : col);
+				}
+			}
+		}
+	}
+
+	/**
+	 * Bold and Modern: the row's icon at its outer end, then a bar that fills from the icon inwards.
+	 * Bold: black frame, one segment per heart, light top and dark bottom edge. Modern: a plain dark track.
+	 */
+	private static void bar(int s, int x, int y, boolean mir, int base, String[] ic, double wave, double filled) {
+		icon(ic, mir ? x + 72 : x, y, base);
+		boolean bold = s == BOLD;
+		// the inner part that fills: 70 pixels (Bold) or 71 (Modern)
+		int i0, i1, t0, t1;
+		if (bold) {
+			int b0 = mir ? x : x + 9, b1 = b0 + 72;
+			rect(b0 + 1, y + 1, b1 - 1, y + 8, 0xFF26262A);
+			i0 = b0 + 1;
+			i1 = b1 - 1;
+			t0 = y + 1;
+			t1 = y + 8;
+		} else {
+			i0 = mir ? x : x + 10;
+			i1 = i0 + 71;
+			t0 = y + 1;
+			t1 = y + 8;
+			rect(i0, t0, i1, t1, 0x90000000);
+		}
+		int w = i1 - i0;
+		for (int k = 0; k < pn; ++k) {
+			int a = (int) Math.round(pa[k] * w), b = (int) Math.round(pb[k] * w);
+			int sx0 = mir ? i1 - b : i0 + a, sx1 = mir ? i1 - a : i0 + b;
+			int c = pc[k];
+			rect(sx0, t0, sx1, t1, c);
+			rect(sx0, t0, sx1, t0 + 1, shade(c, 0.4));
+			if (bold) rect(sx0, t1 - 1, sx1, t1, shade(c, -0.3));
+		}
+		if (wave >= 0 && filled > 0) {
+			int fw = (int) Math.round(filled * w), px = (int) Math.round(wave * fw);
+			int sx = mir ? i1 - px - 2 : i0 + px;
+			clipL = mir ? i1 - fw : i0;
+			clipR = mir ? i1 : i0 + fw;
+			rect(sx, t0, sx + 2, t1, 0x70FFFFFF);
+			noClip();
+		}
+		if (bold) {
+			for (int k = 1; k < 10; ++k) { // one segment per heart (7 pixels each)
+				int dx = i0 + k * 7;
+				rect(dx, t0, dx + 1, t1, 0xFF000000);
+			}
+			int b0 = mir ? x : x + 9;
+			frame(b0, y, b0 + 72, y + 9, 0xFF000000);
+		}
 	}
 }
