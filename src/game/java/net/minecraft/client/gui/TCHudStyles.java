@@ -1,47 +1,39 @@
 package net.minecraft.client.gui;
 
-import net.lax1dude.eaglercraft.opengl.GlStateManager;
-import net.lax1dude.eaglercraft.opengl.RealOpenGLEnums;
-import net.lax1dude.eaglercraft.opengl.WorldRenderer;
-import net.minecraft.client.renderer.Tessellator;
-import net.minecraft.client.renderer.vertex.DefaultVertexFormats;
+import java.util.Arrays;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.minecraft.util.ResourceLocation;
 
 /**
- * Treasure Client 1.7: custom hotbars and health and hunger bars (picked in a Look).
+ * Treasure Client 1.7: custom hotbars and health and hunger icons (picked in a Look).
  *
- * Six styles, each a hotbar and a matching health and hunger look that can be mixed:
- * <ul>
- * <li>Minecraft: the normal game.</li>
- * <li>Retro: chunky bevelled slots, our own pixel hearts and shanks.</li>
- * <li>Bold: a thick dark bar, and framed bars that fill in segments (one per heart), easy to read
- * anywhere.</li>
- * <li>Framed: separate slot boxes, and the hearts and shanks on a small dark panel.</li>
- * <li>Modern: a plain dark strip, and smooth bars.</li>
- * <li>Slim: outlined slots without a background, and small hearts and shanks.</li>
- * </ul>
- * Everything sits on whole GUI pixels like the rest of Minecraft (no soft edges). Health is always red,
- * hunger orange-brown and armor silver, and every row keeps its icon (heart, shank, chestplate, bubble),
- * so the rows can't be mixed up. The picked colour is only for the hotbar's frame and selected slot.
+ * <p>Each style is a pixel-art texture made here in code, laid out exactly like Minecraft's own
+ * widgets.png (hotbar) and icons.png (hearts, armor, air, food, XP bar), the way a resource pack would
+ * do it. The game then draws them with its normal code, so everything stays where players expect it:
+ * half hearts, the shake at low health, the regeneration wave, absorption, poison and wither hearts,
+ * hardcore, the food jiggle, Saturation Display.
  *
- * All of it is drawn inside the cached HUD layers (the hotbar layer redraws only when your hotbar
- * changes, the live layer only when health, food, armor or XP change), so it costs no FPS.
+ * <p>Styles (a hotbar and matching icons; they can be mixed): Minecraft (normal), Stone, Oak, Gold,
+ * Obsidian, Glass, Slim. Health is always red, hunger orange-brown, armor silver and air blue; the
+ * picked colour is only for the selected slot.
+ *
+ * <p>The textures are painted once, when a setting changes (not every frame).
  */
 public final class TCHudStyles {
 
 	private TCHudStyles() {
 	}
 
-	public static final int MC = 0, RETRO = 1, BOLD = 2, FRAMED = 3, MODERN = 4, SLIM = 5;
+	public static final int MC = 0, STONE = 1, OAK = 2, GOLD = 3, OBSIDIAN = 4, GLASS = 5, SLIM = 6;
 
-	/** Hotbar style and colour (RGB). */
+	/** Hotbar style and the selected slot's colour (RGB). */
 	public static int hb = MC, hbCol = 0xFFD76B;
 	/** Health and hunger style, and their colours (RGB). */
 	public static int hh = MC, hpCol = 0xE0303A, foodCol = 0xC77B30;
-	/** Numbers next to the bars (custom styles only). */
+	/** Numbers next to the rows (custom styles only). */
 	public static boolean nums = true;
-
-	private static final int GOLD = 0xFFD23F, POISON = 0x8DB23A, WITHER = 0x4A4A50, HUNGER = 0x7E9C3A;
-	private static final int ARMOR = 0xC9D5E2, AIR = 0x6CC9FF, XP = 0x8EE04A;
 
 	public static void reset() {
 		hb = MC; hbCol = 0xFFD76B;
@@ -51,10 +43,11 @@ public final class TCHudStyles {
 
 	private static int style(String v) {
 		switch (v) {
-		case "retro": case "treasure": return RETRO;
-		case "bold": case "neon": case "glow": return BOLD;
-		case "framed": case "tiles": case "bubble": case "round": return FRAMED;
-		case "modern": case "glass": case "fade": return MODERN;
+		case "stone": case "retro": case "tiles": return STONE;
+		case "oak": case "framed": return OAK;
+		case "gold": case "treasure": return GOLD;
+		case "obsidian": case "bold": case "neon": case "glow": return OBSIDIAN;
+		case "glass": case "modern": case "fade": case "bubble": case "round": return GLASS;
 		case "slim": case "clean": return SLIM;
 		default: return MC;
 		}
@@ -83,327 +76,352 @@ public final class TCHudStyles {
 		return true;
 	}
 
-	// ---------------------------------------------------------------- colours
+	// ---------------------------------------------------------------- the textures
 
-	private static int argb(int rgb, int a) {
-		return (Math.max(0, Math.min(255, a)) << 24) | (rgb & 0xFFFFFF);
+	private static DynamicTexture wTex, iTex;
+	private static ResourceLocation wLoc, iLoc;
+	private static int pHb = -1, pHh = -1, pHbCol, pHp, pFood;
+
+	/** Binds the hotbar texture of the current style (instead of widgets.png). */
+	public static void bindWidgets(Minecraft mc) {
+		ensure(mc);
+		mc.getTextureManager().bindTexture(wLoc);
 	}
 
-	private static int mix(int a, int b, double f) {
-		int aa = a >>> 24, ar = a >> 16 & 255, ag = a >> 8 & 255, ab = a & 255;
-		int ba = b >>> 24, br = b >> 16 & 255, bg = b >> 8 & 255, bb = b & 255;
-		return ((int) (aa + (ba - aa) * f + 0.5) << 24) | ((int) (ar + (br - ar) * f + 0.5) << 16)
-				| ((int) (ag + (bg - ag) * f + 0.5) << 8) | (int) (ab + (bb - ab) * f + 0.5);
+	/** Binds the icons texture of the current styles (instead of icons.png, for hearts, food, armor, air, XP). */
+	public static void bindIcons(Minecraft mc) {
+		ensure(mc);
+		mc.getTextureManager().bindTexture(iLoc);
+	}
+
+	private static void ensure(Minecraft mc) {
+		if (wTex == null) {
+			wTex = new DynamicTexture(256, 256);
+			iTex = new DynamicTexture(256, 256);
+			wLoc = mc.getTextureManager().getDynamicTextureLocation("tc_hud_hotbar", wTex);
+			iLoc = mc.getTextureManager().getDynamicTextureLocation("tc_hud_icons", iTex);
+		}
+		if (pHb == hb && pHh == hh && pHbCol == hbCol && pHp == hpCol && pFood == foodCol) {
+			return;
+		}
+		pHb = hb; pHh = hh; pHbCol = hbCol; pHp = hpCol; pFood = foodCol;
+		T = wTex.getTextureData();
+		Arrays.fill(T, 0);
+		if (hb != MC) {
+			paintWidgets(hb, hbCol);
+		}
+		wTex.updateDynamicTexture();
+		T = iTex.getTextureData();
+		Arrays.fill(T, 0);
+		paintIcons(hb, hh, hpCol, foodCol);
+		iTex.updateDynamicTexture();
+		T = null;
+	}
+
+	// ---------------------------------------------------------------- painting helpers
+
+	private static int[] T;
+
+	private static void px(int x, int y, int c) {
+		if (x >= 0 && y >= 0 && x < 256 && y < 256) {
+			T[y * 256 + x] = c;
+		}
+	}
+
+	private static int hash(int x, int y, int s) {
+		int h = x * 374761393 + y * 668265263 + s * 1274126177;
+		h = (h ^ (h >>> 13)) * 1274126177;
+		return ((h ^ (h >>> 16)) & 0x7FFFFFFF) % 1000;
+	}
+
+	private static int argb(int rgb, int a) {
+		return (a & 255) << 24 | (rgb & 0xFFFFFF);
 	}
 
 	/** Lighter (f > 0) or darker (f < 0), fully opaque. */
 	private static int shade(int c, double f) {
-		return 0xFF000000 | (mix(c | 0xFF000000, f < 0 ? 0xFF000000 : 0xFFFFFFFF, Math.abs(f)) & 0xFFFFFF);
+		int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, t = f < 0 ? 0 : 255;
+		double k = Math.abs(f);
+		r = (int) Math.round(r + (t - r) * k);
+		g = (int) Math.round(g + (t - g) * k);
+		b = (int) Math.round(b + (t - b) * k);
+		return 0xFF000000 | r << 16 | g << 8 | b;
 	}
 
-	// ---------------------------------------------------------------- shapes (whole GUI pixels)
-
-	private static WorldRenderer wr;
-	private static boolean open;
-	private static double z;
-	private static int clipL = Integer.MIN_VALUE, clipR = Integer.MAX_VALUE;
-
-	private static void begin(double zz) {
-		z = zz;
-		noClip();
-		GlStateManager.disableTexture2D();
-		GlStateManager.enableBlend();
-		GlStateManager.disableAlpha(); // see-through dark backgrounds: don't let the alpha test drop them
-		GlStateManager.tryBlendFuncSeparate(RealOpenGLEnums.GL_SRC_ALPHA, RealOpenGLEnums.GL_ONE_MINUS_SRC_ALPHA,
-				RealOpenGLEnums.GL_ONE, RealOpenGLEnums.GL_ZERO);
-		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-		wr = Tessellator.getInstance().getBuffer();
-		wr.begin(7, DefaultVertexFormats.POSITION_COLOR);
-		open = true;
+	private static int pick(int[] pal, int x, int y, int s) {
+		return pal[hash(x, y, s) % pal.length];
 	}
 
-	private static void end() {
-		if (open) {
-			Tessellator.getInstance().draw();
-			open = false;
-		}
-		GlStateManager.enableAlpha();
-		GlStateManager.enableTexture2D();
-		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+	// ---------------------------------------------------------------- the materials
+
+	private static final class Mat {
+		int out, hi, lo, rimD, rimL, deco, grain, seam, speck, speckIn, streak;
+		int[] frame, inn;
 	}
 
-	private static void noClip() {
-		clipL = Integer.MIN_VALUE;
-		clipR = Integer.MAX_VALUE;
+	private static final Mat[] MAT = new Mat[7];
+
+	static {
+		Mat m = new Mat();
+		m.out = 0xFF161616; m.hi = 0xFFA9A9A9; m.lo = 0xFF4A4A4A; m.rimD = 0xFF232323; m.rimL = 0xFF969696;
+		m.frame = new int[] { 0xFF6E6E6E, 0xFF787878, 0xFF828282, 0xFF8B8B8B, 0xFF7D7D7D };
+		m.inn = new int[] { 0xE6393939, 0xE6404040, 0xE6464646, 0xE63D3D3D };
+		MAT[STONE] = m;
+		m = new Mat();
+		m.out = 0xFF2A190A; m.hi = 0xFFCCA670; m.lo = 0xFF684A25; m.rimD = 0xFF26190C; m.rimL = 0xFF84603A;
+		m.deco = 0xFFD9D0BC; m.grain = 0xFF7A5A30; m.seam = 0xE63A2712;
+		m.frame = new int[] { 0xFFA07A47, 0xFFAA8550, 0xFFB48F59, 0xFF94703F };
+		m.inn = new int[] { 0xE6463019, 0xE64E361D, 0xE6553B21 };
+		MAT[OAK] = m;
+		m = new Mat();
+		m.out = 0xFF4A2E00; m.hi = 0xFFFFF2A0; m.lo = 0xFFA56F05; m.rimD = 0xFF1B1307; m.rimL = 0xFF8E681B;
+		m.deco = 0xFFFFFBD6;
+		m.frame = new int[] { 0xFFF2C53A, 0xFFEAB62A, 0xFFF9D449, 0xFFE2A81F };
+		m.inn = new int[] { 0xE62C2010, 0xE6322511, 0xE6382A14 };
+		MAT[GOLD] = m;
+		m = new Mat();
+		m.out = 0xFF000000; m.hi = 0xFF3E2F5C; m.lo = 0xFF07050B; m.rimD = 0xFF040306; m.rimL = 0xFF33254D;
+		m.speck = 0xFF7A54C0; m.speckIn = 0xEE3B2A63;
+		m.frame = new int[] { 0xFF150F1E, 0xFF1C1428, 0xFF231A32, 0xFF2B203E };
+		m.inn = new int[] { 0xEE0C0911, 0xEE100C17, 0xEE130E1C };
+		MAT[OBSIDIAN] = m;
+		m = new Mat();
+		m.out = 0xC8FFFFFF; m.hi = 0xF0FFFFFF; m.lo = 0xE09EC2CF; m.rimD = 0x90628A99; m.rimL = 0x90FFFFFF;
+		m.streak = 0x8CFFFFFF;
+		m.frame = new int[] { 0xE0D9EEF5, 0xE0CDE6EF, 0xE0E3F3F8 };
+		m.inn = new int[] { 0x2ED2ECF5 };
+		MAT[GLASS] = m;
+		m = new Mat(); // Slim: only the XP bar uses this
+		m.rimD = 0x60000000;
+		m.inn = new int[] { 0x60000000 };
+		MAT[SLIM] = m;
 	}
 
-	private static void rect(int x0, int y0, int x1, int y1, int c) {
-		if (x0 < clipL) x0 = clipL;
-		if (x1 > clipR) x1 = clipR;
-		if (x1 <= x0 || y1 <= y0 || c >>> 24 == 0) {
+	// ---------------------------------------------------------------- hotbar (widgets.png layout)
+
+	private static void paintWidgets(int s, int c) {
+		paintBar(s, 0, 0, 9);
+		paintSel(s, 0, 22, c);
+		paintBar(s, 24, 23, 1); // offhand on the left: the box is x 0..21, y 1..22 of its 29 x 24 cell
+		paintBar(s, 60, 23, 1); // offhand on the right: x 7..28
+	}
+
+	/** A bar of n slots at (ox, oy): 2 + 20n wide, 22 tall, like the vanilla hotbar. */
+	private static void paintBar(int s, int ox, int oy, int n) {
+		Mat m = MAT[s];
+		int w = 2 + 20 * n;
+		if (s == SLIM) {
+			for (int l = 0; l < n; ++l) {
+				int a = 1 + 20 * l;
+				for (int y = 1; y <= 20; ++y) {
+					for (int x = a; x <= a + 19; ++x) {
+						boolean edge = x == a || x == a + 19 || y == 1 || y == 20;
+						boolean shadow = !edge && (x == a + 1 || y == 2);
+						px(ox + x, oy + y, edge ? 0x80FFFFFF : shadow ? 0x70000000 : 0x50000000);
+					}
+				}
+			}
 			return;
 		}
-		int r = c >> 16 & 255, g = c >> 8 & 255, b = c & 255, a = c >>> 24;
-		wr.pos(x0, y1, z).color(r, g, b, a).endVertex();
-		wr.pos(x1, y1, z).color(r, g, b, a).endVertex();
-		wr.pos(x1, y0, z).color(r, g, b, a).endVertex();
-		wr.pos(x0, y0, z).color(r, g, b, a).endVertex();
+		for (int y = 0; y < 22; ++y) {
+			for (int x = 0; x < w; ++x) {
+				int c;
+				int l = x >= 2 ? (x - 2) / 20 : -1, sx = x - 2 - 20 * l;
+				boolean inSlot = l >= 0 && l < n && sx < 18 && y >= 2 && y <= 19;
+				if (x == 0 || y == 0 || x == w - 1 || y == 21) {
+					c = m.out;
+				} else if (inSlot) {
+					if (sx == 0 || y == 2) {
+						c = m.rimD; // set in: shadow on the top and left
+					} else if (sx == 17 || y == 19) {
+						c = m.rimL;
+					} else {
+						c = pick(m.inn, x >> 1, y >> 1, s * 7 + 1);
+						if (s == OAK && (y - 2) % 6 == 5) c = m.seam;
+						if (s == OBSIDIAN && hash(x, y, 91) < 22) c = m.speckIn;
+					}
+				} else {
+					// the frame between and around the slots
+					if (y == 1 || x == 1) {
+						c = m.hi;
+					} else if (y == 20 || x == w - 2) {
+						c = m.lo;
+					} else {
+						c = pick(m.frame, x, y, s * 7 + 3);
+						if (s == OAK && hash(x >> 2, y, 33) < 260) c = m.grain;
+						if (s == OBSIDIAN && hash(x, y, 77) < 70) c = m.speck;
+					}
+					if (m.deco != 0 && x >= 20 && x < w - 2 && (x - 20) % 20 <= 1 && (y == 4 || y == 17)) {
+						c = m.deco; // nails (Oak) and rivets (Gold) between the slots
+					}
+				}
+				px(ox + x, oy + y, c);
+			}
+		}
+		if (s == GLASS) { // the two light streaks of a glass block, in every slot
+			for (int l = 0; l < n; ++l) {
+				int a = ox + 3 + 20 * l, b = oy + 3;
+				for (int k = 0; k < 4; ++k) px(a + 1 + k, b + 4 - k, m.streak);
+				for (int k = 0; k < 6; ++k) px(a + 1 + k, b + 8 - k, m.streak);
+			}
+		}
 	}
 
-	/** A 1 pixel frame inside the box. */
-	private static void frame(int x0, int y0, int x1, int y1, int c) {
-		rect(x0, y0, x1, y0 + 1, c);
-		rect(x0, y1 - 1, x1, y1, c);
-		rect(x0, y0 + 1, x0 + 1, y1 - 1, c);
-		rect(x1 - 1, y0 + 1, x1, y1 - 1, c);
+	/** The selected slot: 24 x 23 at (ox, oy), in the hotbar colour c. */
+	private static void paintSel(int s, int ox, int oy, int c) {
+		int lite = shade(c, 0.35), dark = shade(c, -0.35), out = shade(c, -0.78), full = argb(c, 0xFF);
+		for (int y = 0; y < 23; ++y) {
+			for (int x = 0; x < 24; ++x) {
+				int r = Math.min(Math.min(x, 23 - x), Math.min(y, 22 - y)), v;
+				if (s == SLIM) {
+					v = r == 2 ? full : r == 1 ? argb(c, 0x90) : r >= 3 ? argb(c, 0x30) : 0;
+				} else if (r == 0) {
+					v = out;
+				} else if (r == 1) {
+					v = (x == 1 || y == 1) && x < 22 && y < 21 ? lite : dark;
+				} else if (r == 2) {
+					v = full;
+				} else {
+					v = argb(c, 0x2C);
+				}
+				if (v != 0) px(ox + x, oy + y, v);
+			}
+		}
+		if (s == GOLD) {
+			px(ox + 1, oy + 1, 0xFFFFFFFF);
+			px(ox + 22, oy + 1, 0xFFFFFFFF);
+		}
 	}
 
-	/** A box with its four corner pixels cut off (the Minecraft button shape). */
-	private static void cutBox(int x0, int y0, int x1, int y1, int c) {
-		rect(x0 + 1, y0, x1 - 1, y0 + 1, c);
-		rect(x0, y0 + 1, x1, y1 - 1, c);
-		rect(x0 + 1, y1 - 1, x1 - 1, y1, c);
+	// ---------------------------------------------------------------- icons (icons.png layout)
+
+	// O = outline, h = shine, l = light, b = colour, d = shadow, w / v = bone
+	private static final String[] HEART = { ".OO...OO.", "OhlO.ObbO", "OlbbObbbO", "ObbbbbbdO", "ObbbbbbdO", ".ObbbbdO.",
+			"..ObbdO..", "...OdO...", "....O...." };
+	private static final String[] FOOD = { "....OOOO.", "...OhlbbO", "..OlbbbbO", "..ObbbbdO", "..ObbbdO.", ".OwdddO..",
+			"OwwOOO...", "OwvO.....", ".OO......" };
+	private static final String[] CHEST = { ".OO...OO.", "OlbOOObdO", "OhlbbbbdO", "OOlbbbdOO", ".OlbbbdO.", ".ObbbbdO.",
+			".ObbbbdO.", ".ObbbddO.", ".OOOOOOO." };
+	private static final String[] BUBBLE = { "..OOOOO..", ".OhhbbbO.", "OhlbbbbbO", "OhbbbbbbO", "ObbbbbbdO", "ObbbbbbdO",
+			"ObbbbbddO", ".ObbbddO.", "..OOOOO.." };
+	private static final String[] POP = { ".........", ".........", "...OOO...", "..OhbbO..", "..ObbdO..", "..ObddO..",
+			"...OOO...", ".........", "........." };
+	// 7 x 7 for Slim
+	private static final String[] HEART7 = { ".OO.OO.", "OhlObbO", "OlbbbdO", "ObbbbdO", ".ObbdO.", "..OdO..", "...O..." };
+	private static final String[] FOOD7 = { "...OOO.", "..OhbbO", "..ObbdO", ".OwddO.", "OwwOO..", "OwvO...", ".OO...." };
+	private static final String[] CHEST7 = { "OO...OO", "OlOOOdO", "OhbbbdO", ".ObbdO.", ".ObbdO.", ".ObbdO.", ".OOOOO." };
+	private static final String[] BUBBLE7 = { ".OOOOO.", "OhhbbbO", "OhbbbbO", "ObbbbdO", "ObbbbdO", "ObbbddO", ".OOOOO." };
+	private static final String[] POP7 = { ".......", ".......", "..OOO..", ".ObbdO.", ".ObddO.", "..OOO..", "......." };
+
+	// each icon style: outline, empty inside, empty inside (light part), outline of gold hearts (0 = same)
+	private static final int[][] ICO = new int[7][];
+
+	static {
+		ICO[STONE] = new int[] { 0xFF141414, 0xD0393939, 0xD04A4A4A, 0 };
+		ICO[OAK] = new int[] { 0xFF2A190A, 0xD84E3520, 0xD8644629, 0 };
+		ICO[GOLD] = new int[] { 0xFFD49A1C, 0xD82A1D08, 0xD83A2A0E, 0xFF6E4600 };
+		ICO[OBSIDIAN] = new int[] { 0xFF050308, 0xD8261A3A, 0xD8352650, 0 };
+		ICO[GLASS] = new int[] { 0xF0E4F4FA, 0x50CFE8F2, 0x70FFFFFF, 0xFF4E7280 };
+		ICO[SLIM] = new int[] { 0xFF141414, 0xA0202020, 0xA0303030, 0 };
 	}
 
-	/** A 1 pixel frame with cut corners, inside the box. */
-	private static void cutFrame(int x0, int y0, int x1, int y1, int c) {
-		rect(x0 + 1, y0, x1 - 1, y0 + 1, c);
-		rect(x0 + 1, y1 - 1, x1 - 1, y1, c);
-		rect(x0, y0 + 1, x0 + 1, y1 - 1, c);
-		rect(x1 - 1, y0 + 1, x1, y1 - 1, c);
-	}
-
-	// ---------------------------------------------------------------- hotbar
+	private static final int POISON = 0x86B03A, WITHER = 0x3A3A40, ABSORB = 0xFFC93A, ARMOR = 0xC4CFDA,
+			AIR = 0x5FC2FF, HUNGER = 0x7E9C3A, XP = 0x80D23B, LOST = 0xF2F2F2;
 
 	/**
-	 * Draws the hotbar background and the selected slot (the items are drawn over it by the game).
-	 * cx = middle of the screen, h = screen height, off = offhand slot (-1 left, 1 right, 0 none).
+	 * One icon at (ox, oy). mode: 0 = full, 1 = empty, 2 = empty with a white outline (the hurt blink).
+	 * half: 0 = whole, -1 = left half, 1 = right half. outline: 0 = the style's.
 	 */
-	public static void drawHotbar(int cx, int h, int sel, int off, int scale) {
-		begin(-90.0D);
-		int s = hb, hc = hbCol;
-		if (s == BOLD) {
-			strip(cx - 91, h, 9, true);
-		} else if (s == MODERN) {
-			strip(cx - 91, h, 9, false);
-		}
-		for (int l = 0; l < 9; ++l) {
-			slot(s, hc, cx - 80 + l * 20, h, l == sel);
-		}
-		if (off != 0) {
-			int ox = off < 0 ? cx - 109 : cx + 109;
-			if (s == BOLD) {
-				strip(ox - 11, h, 1, true);
-			} else if (s == MODERN) {
-				strip(ox - 11, h, 1, false);
+	private static void icon(int st, String[] art, int ox, int oy, int mode, int half, int c, int outline) {
+		int n = art.length, d = (9 - n) >> 1, mid = n == 9 ? 4 : 3;
+		int[] ic = ICO[st];
+		int hcol = shade(c, 0.62), lcol = shade(c, 0.28), bcol = argb(c, 0xFF), dcol = shade(c, -0.38);
+		for (int j = 0; j < n; ++j) {
+			for (int i = 0; i < n; ++i) {
+				char ch = art[j].charAt(i);
+				if (ch == '.' || (half < 0 && i > mid) || (half > 0 && i < mid)) {
+					continue;
+				}
+				int v;
+				if (ch == 'O') v = mode == 2 ? 0xFFFFFFFF : outline != 0 ? outline : ic[0];
+				else if (mode != 0) v = ch == 'h' || ch == 'l' ? ic[2] : ic[1];
+				else if (ch == 'h') v = hcol;
+				else if (ch == 'l') v = lcol;
+				else if (ch == 'd') v = dcol;
+				else if (ch == 'w') v = 0xFFF3ECDE;
+				else if (ch == 'v') v = 0xFFC9BDA8;
+				else v = bcol;
+				px(ox + d + i, oy + d + j, v);
 			}
-			slot(s, hc, ox, h, false);
-		}
-		end();
-	}
-
-	/** The bar behind n slots (Bold: dark with a black frame and dividers; Modern: a plain dark strip). */
-	private static void strip(int x, int h, int n, boolean bold) {
-		int x1 = x + n * 20 + 2;
-		if (bold) {
-			rect(x + 1, h - 21, x1 - 1, h - 1, 0xE6141418);
-			frame(x, h - 22, x1, h, 0xFF000000);
-			rect(x + 1, h - 21, x1 - 1, h - 20, 0x30FFFFFF);
-			for (int l = 1; l < n; ++l) {
-				rect(x + 1 + l * 20, h - 21, x + 2 + l * 20, h - 1, 0xFF000000);
-			}
-		} else {
-			rect(x, h - 22, x1, h, 0xA0101014);
-			frame(x, h - 22, x1, h, 0x34FFFFFF);
 		}
 	}
 
-	/** One slot, centred on x (the game draws the 16x16 item at x-8..x+8, h-19..h-3). */
-	private static void slot(int s, int hc, int x, int h, boolean on) {
-		switch (s) {
-		case RETRO: {
-			int a = x - 10, b = h - 21, c = x + 10, d = h - 1;
-			rect(a + 1, b + 1, c - 1, d - 1, on ? argb(shade(hc, -0.6), 0xE0) : 0xC8383840);
-			int lite = on ? argb(shade(hc, 0.3), 0xA0) : 0x40FFFFFF;
-			rect(a + 1, b + 1, c - 1, b + 2, lite);
-			rect(a + 1, b + 2, a + 2, d - 1, lite);
-			rect(a + 2, d - 2, c - 1, d - 1, 0x70000000);
-			rect(c - 2, b + 2, c - 1, d - 2, 0x70000000);
-			frame(a, b, c, d, 0xFF101014);
-			if (on) {
-				frame(a - 1, b - 1, c + 1, d + 1, argb(hc, 0xFF));
-				frame(a, b, c, d, argb(hc, 0xFF));
-			}
-			break;
+	private static void paintIcons(int hbS, int hhS, int hp, int food) {
+		if (hbS != MC) {
+			paintXp(hbS, 64, false);
+			paintXp(hbS, 69, true);
 		}
-		case BOLD:
-			if (on) {
-				rect(x - 9, h - 21, x + 10, h - 1, argb(hc, 0x50));
-				frame(x - 11, h - 23, x + 12, h + 1, 0xFF000000);
-				frame(x - 10, h - 22, x + 11, h, argb(hc, 0xFF));
-				frame(x - 9, h - 21, x + 10, h - 1, argb(hc, 0xFF));
-			}
-			break;
-		case FRAMED: {
-			int a = x - 9, b = h - 20, c = x + 9, d = h - 2;
-			cutBox(a, b, c, d, on ? argb(shade(hc, -0.62), 0xE6) : 0xC01A1A1E);
-			rect(a + 1, b + 1, c - 1, b + 2, on ? argb(shade(hc, 0.25), 0x90) : 0x30FFFFFF);
-			rect(a + 1, d - 2, c - 1, d - 1, 0x50000000);
-			cutFrame(a - 1, b - 1, c + 1, d + 1, on ? argb(hc, 0xFF) : 0xE0000000);
-			break;
+		if (hhS == MC) {
+			return;
 		}
-		case MODERN:
-			if (on) {
-				rect(x - 9, h - 21, x + 9, h - 1, 0x22FFFFFF);
-				frame(x - 10, h - 22, x + 10, h, argb(hc, 0xFF));
-				rect(x - 9, h - 3, x + 9, h - 1, argb(hc, 0xFF));
+		boolean sm = hhS == SLIM;
+		String[] H = sm ? HEART7 : HEART, F = sm ? FOOD7 : FOOD, A = sm ? CHEST7 : CHEST, B = sm ? BUBBLE7 : BUBBLE,
+				P = sm ? POP7 : POP;
+		int gold = ICO[hhS][3];
+		int[] cols = { hp, POISON, WITHER };
+		for (int hc = 0; hc < 2; ++hc) { // normal and hardcore rows (the same art)
+			int v = hc * 45;
+			icon(hhS, H, 16, v, 1, 0, hp, 0);
+			icon(hhS, H, 25, v, 2, 0, hp, 0);
+			for (int k = 0; k < 3; ++k) {
+				int u = 16 + 36 * k, c = cols[k];
+				icon(hhS, H, u + 36, v, 0, 0, c, 0);
+				icon(hhS, H, u + 45, v, 0, -1, c, 0);
+				icon(hhS, H, u + 54, v, 0, 0, LOST, 0); // the health you just lost
+				icon(hhS, H, u + 63, v, 0, -1, LOST, 0);
+				icon(hhS, H, u + 144, v, 0, 0, ABSORB, gold);
+				icon(hhS, H, u + 153, v, 0, -1, ABSORB, gold);
 			}
-			break;
-		case SLIM:
-			rect(x - 8, h - 19, x + 8, h - 3, on ? argb(hc, 0x40) : 0x30000000);
-			frame(x - 9, h - 20, x + 9, h - 2, on ? argb(hc, 0xFF) : 0x66FFFFFF);
-			if (on) {
-				rect(x - 4, h - 1, x + 4, h, argb(hc, 0xFF));
+		}
+		// armor (v 9), air (v 18), food (v 27)
+		icon(hhS, A, 16, 9, 1, 0, ARMOR, 0);
+		icon(hhS, A, 25, 9, 1, 0, ARMOR, 0);
+		icon(hhS, A, 25, 9, 0, -1, ARMOR, 0);
+		icon(hhS, A, 34, 9, 0, 0, ARMOR, 0);
+		icon(hhS, B, 16, 18, 0, 0, AIR, 0);
+		icon(hhS, P, 25, 18, 0, 0, AIR, 0);
+		icon(hhS, F, 16, 27, 1, 0, food, 0);
+		icon(hhS, F, 16 + 13 * 9, 27, 1, 0, HUNGER, 0);
+		icon(hhS, F, 52, 27, 0, 0, food, 0);
+		icon(hhS, F, 61, 27, 0, 1, food, 0);
+		icon(hhS, F, 88, 27, 0, 0, HUNGER, 0);
+		icon(hhS, F, 97, 27, 0, 1, HUNGER, 0);
+	}
+
+	/** The XP bar (182 x 5 at v), in the hotbar's style. full = the filled part. */
+	private static void paintXp(int s, int v, boolean full) {
+		Mat m = MAT[s];
+		for (int y = 0; y < 5; ++y) {
+			for (int x = 0; x < 182; ++x) {
+				int c;
+				boolean edge = x == 0 || x == 181 || y == 0 || y == 4;
+				if (s == SLIM) {
+					if (y == 0 || y == 4) continue;
+					c = full ? (y == 1 ? shade(XP, 0.4) : argb(XP, 0xFF)) : 0x60000000;
+				} else if (edge) {
+					c = m.out;
+				} else if (!full) {
+					c = y == 1 ? m.rimD : pick(m.inn, x >> 1, y, s * 7 + 5) | 0xFF000000;
+				} else {
+					c = y == 1 ? shade(XP, 0.42) : y == 3 ? shade(XP, -0.3) : argb(XP, 0xFF);
+					if (x % 20 == 1 && x > 1 && x < 180) c = shade(XP, -0.45); // notches line up with the slots
+				}
+				px(x, v + y, c);
 			}
-			break;
-		default:
-			break;
 		}
 	}
 
-	/** The XP bar under a custom hotbar (x = left end, y = top of the vanilla bar, 182 x 5). */
-	public static void drawXp(int x, int y, float xp, int scale) {
-		begin(0.0D);
-		int x1 = x + 182, f = x + Math.round(182 * Math.max(0, Math.min(1, xp)));
-		switch (hb) {
-		case RETRO:
-			rect(x + 1, y + 1, x1 - 1, y + 4, 0xC8383840);
-			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 4, argb(XP, 0xFF));
-			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 2, shade(XP, 0.45));
-			frame(x, y, x1, y + 5, 0xFF101014);
-			break;
-		case BOLD:
-		case FRAMED:
-			rect(x + 1, y + 1, x1 - 1, y + 4, 0xFF222226);
-			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 4, argb(XP, 0xFF));
-			rect(x + 1, y + 1, Math.min(f, x1 - 1), y + 2, shade(XP, 0.4));
-			rect(x + 1, y + 3, Math.min(f, x1 - 1), y + 4, shade(XP, -0.25));
-			if (hb == BOLD) frame(x, y, x1, y + 5, 0xFF000000); else cutFrame(x, y, x1, y + 5, 0xFF000000);
-			break;
-		case MODERN:
-			rect(x, y + 1, x1, y + 4, 0x90000000);
-			rect(x, y + 1, f, y + 4, argb(XP, 0xFF));
-			rect(x, y + 1, f, y + 2, shade(XP, 0.35));
-			break;
-		case SLIM:
-			rect(x, y + 2, x1, y + 4, 0x80000000);
-			rect(x, y + 2, f, y + 4, argb(XP, 0xFF));
-			break;
-		default:
-			break;
-		}
-		end();
-	}
-
-	// ---------------------------------------------------------------- health and hunger
-
-	// 9x9 icons (O = outline, r = colour, w = shine, b = bone)
-	private static final String[] HEART = { ".OO...OO.", "OrrO.OrrO", "OrwrOrrrO", "OrrrrrrrO", "OrrrrrrrO", ".OrrrrrO.",
-			"..OrrrO..", "...OrO...", "....O...." };
-	private static final String[] FOOD = { "....OOO..", "...OrrrO.", "..OrrwrrO", "..OrrrrrO", "..OrrrrO.", ".OOrrrO..",
-			"ObwOOO...", "ObbO.....", ".OO......" };
-	private static final String[] CHEST = { ".OO...OO.", "OrrOOOrrO", "OrwrrrrrO", "OOrwrrrOO", ".OrrrrrO.", ".OrrrrrO.",
-			".OrrrrrO.", ".OrrrrrO.", ".OOOOOOO." };
-	private static final String[] BUBBLE = { "..OOOOO..", ".OrrrrrO.", "OrwwrrrrO", "OrwrrrrrO", "OrrrrrrrO", "OrrrrrrrO",
-			"OrrrrrrrO", ".OrrrrrO.", "..OOOOO.." };
-	// 7x7 icons for Slim
-	private static final String[] HEART7 = { ".OO.OO.", "OrrOrrO", "OwrrrrO", "OrrrrrO", ".OrrrO.", "..OrO..", "...O..." };
-	private static final String[] FOOD7 = { "...OOO.", "..OrrrO", "..OrwrO", ".OOrrrO", "ObwOOO.", "ObbO...", ".OO...." };
-	private static final String[] CHEST7 = { "OO...OO", "OrOOOrO", "OwrrrrO", ".OrrrO.", ".OrrrO.", ".OrrrO.", ".OOOOO." };
-	private static final String[] BUBBLE7 = { ".OOOOO.", "OwwrrrO", "OwrrrrO", "OrrrrrO", "OrrrrrO", "OrrrrrO", ".OOOOO." };
-
-	// the parts of one row: from..to (0..1 along the row, from where it starts filling) in a colour
-	private static final double[] pa = new double[4], pb = new double[4];
-	private static final int[] pc = new int[4];
-	private static int pn;
-
-	private static void part(double a, double b, int c) {
-		if (b > a + 1e-4 && pn < 4) {
-			pa[pn] = Math.max(0, a);
-			pb[pn] = Math.min(1, b);
-			pc[pn++] = c;
-		}
-	}
-
-	/**
-	 * Draws hearts, food, armor and air in the chosen style instead of the vanilla icons.
-	 * hp = health points, last = health before the last hit, blink = the "just hurt" blink,
-	 * left/right = the rows' outer ends (like vanilla), y = top of the bottom row.
-	 */
-	public static void drawStats(GuiIngame gui, net.minecraft.entity.player.EntityPlayer p, int scale, int hp,
-			int last, boolean blink, int absorb, float maxHp, int armor, int food, float sat, boolean showFood,
-			boolean satShown, int air, int left, int right, int y, int ticks) {
-		begin(0.0D);
-		int s = hh;
-		double total = Math.max(1, maxHp + absorb);
-		boolean poison = p.isPotionActive(net.minecraft.init.MobEffects.POISON);
-		boolean wither = !poison && p.isPotionActive(net.minecraft.init.MobEffects.WITHER);
-		int hc = poison ? POISON : wither ? WITHER : hpCol;
-		if (hp <= 4 && (ticks / 3) % 2 == 0) {
-			hc = shade(hc, 0.35) & 0xFFFFFF; // low health: the row flashes, like the vanilla hearts shake
-		}
-		boolean regen = p.isPotionActive(net.minecraft.init.MobEffects.REGENERATION) && hp > 0;
-		int wave = regen ? (ticks % 20) / 2 : -1; // regeneration: a light runs along the filled part
-		// health
-		pn = 0;
-		part(0, hp / total, argb(hc, 0xFF));
-		part(hp / total, (hp + absorb) / total, argb(GOLD, 0xFF));
-		if (blink && last > hp) {
-			part(hp / total, Math.min(last, maxHp) / total, 0xFFF4F4F4);
-		}
-		row(s, left, y, false, hc, HEART, HEART7, wave, hp / total);
-		// armor, over the health
-		if (armor > 0) {
-			pn = 0;
-			part(0, Math.min(20, armor) / 20.0, argb(ARMOR, 0xFF));
-			row(s, left, y - 10, false, ARMOR, CHEST, CHEST7, -1, 0);
-		}
-		if (showFood) {
-			int fc = p.isPotionActive(net.minecraft.init.MobEffects.HUNGER) ? HUNGER : foodCol;
-			pn = 0;
-			part(0, food / 20.0, argb(fc, 0xFF));
-			row(s, right - 81, y, true, fc, FOOD, FOOD7, -1, 0);
-			if (satShown && sat > 0) {
-				// Saturation Display: a gold line under the food, as long as your saturation
-				int sf = (int) Math.round(Math.min(20, sat) / 20.0 * 81);
-				rect(right - sf, y + 9, right, y + 10, argb(GOLD, 0xFF));
-			}
-		}
-		if (air >= 0) {
-			pn = 0;
-			part(0, Math.max(0, Math.min(300, air)) / 300.0, argb(AIR, 0xFF));
-			row(s, right - 81, y - 10, true, AIR, BUBBLE, BUBBLE7, -1, 0);
-		}
-		end();
-		if (nums) {
-			FontRenderer fr = gui.getFontRenderer();
-			String h1 = half(hp), h2 = absorb > 0 ? "+" + half(absorb) : "";
-			int w = fr.getStringWidth(h1) + fr.getStringWidth(h2);
-			int tx = left - 3 - w;
-			fr.drawStringWithShadow(h1, tx, y + 1, shade(hc, 0.5));
-			if (!h2.isEmpty()) {
-				fr.drawStringWithShadow(h2, tx + fr.getStringWidth(h1), y + 1, 0xFF000000 | GOLD);
-			}
-			if (armor > 0) {
-				String a = half(armor);
-				fr.drawStringWithShadow(a, left - 3 - fr.getStringWidth(a), y - 9, 0xFFE4ECF3);
-			}
-			if (showFood) {
-				fr.drawStringWithShadow(half(food), right + 3, y + 1, shade(foodCol, 0.5));
-			}
-		}
-		GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
-	}
+	// ---------------------------------------------------------------- numbers
 
 	/** Points to hearts: 17 -> "8.5". */
 	private static String half(int pts) {
@@ -411,147 +429,27 @@ public final class TCHudStyles {
 	}
 
 	/**
-	 * One 81 x 9 row at (x, y) with the parts set by part(...). mir = fills from the right end (food and
-	 * air, like vanilla). base = its colour, big/small = its icon, wave = icon lifted by regeneration
-	 * (-1 none), filled = how far the main part reaches (for the regeneration light on bars).
+	 * Numbers beside the rows: health (+ absorption) and armor on the left, food on the right.
+	 * left/right = the rows' outer ends, y = the bottom health row, armorY = the armor row.
 	 */
-	private static void row(int s, int x, int y, boolean mir, int base, String[] big, String[] small, int wave,
-			double filled) {
-		switch (s) {
-		case RETRO:
-			icons(big, 9, x, y, mir, base, wave, false);
-			break;
-		case FRAMED:
-			// a dark panel behind each row (rows sit 10 pixels apart, so the panels just touch)
-			cutBox(x - 2, y - 1, x + 83, y + 9, 0xB8101014);
-			rect(x - 1, y - 1, x + 82, y, 0x2CFFFFFF);
-			icons(big, 9, x, y, mir, base, wave, false);
-			break;
-		case SLIM:
-			icons(small, 7, x, y + 2, mir, base, wave, true);
-			break;
-		case BOLD:
-		case MODERN:
-			bar(s, x, y, mir, base, big, wave >= 0 ? (ticks20(wave)) : -1, filled);
-			break;
-		default:
-			break;
+	public static void drawNums(GuiIngame gui, int hp, int absorb, int armor, int food, boolean showFood, int left,
+			int right, int y, int armorY) {
+		if (!nums) {
+			return;
 		}
-	}
-
-	private static double ticks20(int wave) {
-		return wave / 10.0;
-	}
-
-	/** Ten icons in a row, each filled as far as the parts reach (half icons show half). */
-	private static void icons(String[] m, int n, int x, int y, boolean mir, int base, int wave, boolean slim) {
-		int dark = shade(base, -0.82);
-		for (int g = 0; g < 10; ++g) {
-			int ix = mir ? x + 81 - (slim ? 8 : 9) - g * 8 : x + g * 8;
-			int iy = g == wave ? y - 1 : y;
-			for (int j = 0; j < n; ++j) {
-				String rw = m[j];
-				int i = 0;
-				while (i < n) {
-					char ch = rw.charAt(i);
-					if (ch == '.') {
-						++i;
-						continue;
-					}
-					int c = pix(ch, g, i, n, mir, dark);
-					int e = i + 1;
-					while (e < n && rw.charAt(e) != '.' && pix(rw.charAt(e), g, e, n, mir, dark) == c) {
-						++e;
-					}
-					rect(ix + i, iy + j, ix + e, iy + j + 1, c);
-					i = e;
-				}
-			}
+		FontRenderer fr = gui.getFontRenderer();
+		String h1 = half(hp), h2 = absorb > 0 ? "+" + half(absorb) : "";
+		int tx = left - 3 - fr.getStringWidth(h1) - fr.getStringWidth(h2);
+		fr.drawStringWithShadow(h1, tx, y + 1, shade(hpCol, 0.45));
+		if (!h2.isEmpty()) {
+			fr.drawStringWithShadow(h2, tx + fr.getStringWidth(h1), y + 1, 0xFF000000 | ABSORB);
 		}
-	}
-
-	/** The colour of one icon pixel: icon g of 10, column i of n. */
-	private static int pix(char ch, int g, int i, int n, boolean mir, int dark) {
-		if (ch == 'O') {
-			return dark;
+		if (armor > 0) {
+			String a = half(armor);
+			fr.drawStringWithShadow(a, left - 3 - fr.getStringWidth(a), armorY + 1, 0xFFE4ECF3);
 		}
-		double u = (g + ((mir ? n - 1 - i : i) + 0.5) / n) / 10.0;
-		int c = 0;
-		for (int k = 0; k < pn; ++k) {
-			if (u >= pa[k] && u < pb[k]) {
-				c = pc[k];
-			}
-		}
-		if (c == 0) {
-			return ch == 'b' ? 0xFF5E5850 : 0xC0262224; // empty
-		}
-		if (ch == 'w') return shade(c, 0.6);
-		if (ch == 'b') return 0xFFF2EBDD;
-		return c;
-	}
-
-	/** One icon, always filled (the label at the end of a bar). */
-	private static void icon(String[] m, int ix, int iy, int base) {
-		int dark = shade(base, -0.82), col = argb(base, 0xFF);
-		for (int j = 0; j < 9; ++j) {
-			String rw = m[j];
-			for (int i = 0; i < 9; ++i) {
-				char ch = rw.charAt(i);
-				if (ch != '.') {
-					rect(ix + i, iy + j, ix + i + 1, iy + j + 1,
-							ch == 'O' ? dark : ch == 'w' ? shade(base, 0.6) : ch == 'b' ? 0xFFF2EBDD : col);
-				}
-			}
-		}
-	}
-
-	/**
-	 * Bold and Modern: the row's icon at its outer end, then a bar that fills from the icon inwards.
-	 * Bold: black frame, one segment per heart, light top and dark bottom edge. Modern: a plain dark track.
-	 */
-	private static void bar(int s, int x, int y, boolean mir, int base, String[] ic, double wave, double filled) {
-		icon(ic, mir ? x + 72 : x, y, base);
-		boolean bold = s == BOLD;
-		// the inner part that fills: 70 pixels (Bold) or 71 (Modern)
-		int i0, i1, t0, t1;
-		if (bold) {
-			int b0 = mir ? x : x + 9, b1 = b0 + 72;
-			rect(b0 + 1, y + 1, b1 - 1, y + 8, 0xFF26262A);
-			i0 = b0 + 1;
-			i1 = b1 - 1;
-			t0 = y + 1;
-			t1 = y + 8;
-		} else {
-			i0 = mir ? x : x + 10;
-			i1 = i0 + 71;
-			t0 = y + 1;
-			t1 = y + 8;
-			rect(i0, t0, i1, t1, 0x90000000);
-		}
-		int w = i1 - i0;
-		for (int k = 0; k < pn; ++k) {
-			int a = (int) Math.round(pa[k] * w), b = (int) Math.round(pb[k] * w);
-			int sx0 = mir ? i1 - b : i0 + a, sx1 = mir ? i1 - a : i0 + b;
-			int c = pc[k];
-			rect(sx0, t0, sx1, t1, c);
-			rect(sx0, t0, sx1, t0 + 1, shade(c, 0.4));
-			if (bold) rect(sx0, t1 - 1, sx1, t1, shade(c, -0.3));
-		}
-		if (wave >= 0 && filled > 0) {
-			int fw = (int) Math.round(filled * w), px = (int) Math.round(wave * fw);
-			int sx = mir ? i1 - px - 2 : i0 + px;
-			clipL = mir ? i1 - fw : i0;
-			clipR = mir ? i1 : i0 + fw;
-			rect(sx, t0, sx + 2, t1, 0x70FFFFFF);
-			noClip();
-		}
-		if (bold) {
-			for (int k = 1; k < 10; ++k) { // one segment per heart (7 pixels each)
-				int dx = i0 + k * 7;
-				rect(dx, t0, dx + 1, t1, 0xFF000000);
-			}
-			int b0 = mir ? x : x + 9;
-			frame(b0, y, b0 + 72, y + 9, 0xFF000000);
+		if (showFood) {
+			fr.drawStringWithShadow(half(food), right + 3, y + 1, shade(foodCol, 0.45));
 		}
 	}
 }

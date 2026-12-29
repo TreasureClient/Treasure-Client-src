@@ -3974,7 +3974,8 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           boOn: false, boColor: 'black', boWidth: 2, boAlpha: 40, boFill: false, boGlow: false, boPulse: false,
           skyStyle: 'normal', hbStyle: 'normal', hbColor: 'theme', hhStyle: 'normal', hhColor: 'classic', hhNums: true };
         // style names from earlier 1.7 builds, and colour pairs that were removed
-        var OLDST = { round: 'framed', glow: 'bold', treasure: 'retro', clean: 'slim', glass: 'modern', neon: 'bold', tiles: 'framed', bubble: 'framed', fade: 'modern' };
+        var OLDST = { round: 'glass', glow: 'obsidian', treasure: 'gold', clean: 'slim', neon: 'obsidian', tiles: 'stone', bubble: 'glass', fade: 'glass',
+          retro: 'stone', bold: 'obsidian', framed: 'oak', modern: 'glass' };
         var OLDHH = { royal: 'classic', theme: 'classic', mono: 'classic' };
         var KEYS = Object.keys(DEF);
         var mk = function (o) { var s = {}, k; for (k in DEF) s[k] = DEF[k]; if (o) for (k in o) if (Object.prototype.hasOwnProperty.call(DEF, k) && o[k] !== undefined && o[k] !== null) s[k] = o[k];
@@ -3982,13 +3983,13 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         var PRESETS = [
           { id: 'p-classic', name: 'Classic', place: 'forest', preset: true, s: mk({}) },
           { id: 'p-treasure', name: 'Treasure', place: 'forest', preset: true, s: mk({ tAnim: true, taStyle: 'treasure', taParticles: 'treasure', swOn: true, swColor: 'theme',
-            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'modern', hbColor: 'theme', hhStyle: 'modern', hhColor: 'classic' }) },
+            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'gold', hbColor: 'theme', hhStyle: 'gold', hhColor: 'classic' }) },
           { id: 'p-frost', name: 'Frost', place: 'snowy', preset: true, s: mk({ tAnim: true, taStyle: 'smooth', taParticles: 'frost', swOn: true, swColor: 'cyan',
-            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'slim', hbColor: 'cyan', hhStyle: 'slim', hhColor: 'pastel' }) },
+            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'glass', hbColor: 'cyan', hhStyle: 'glass', hhColor: 'pastel' }) },
           { id: 'p-ember', name: 'Ember', place: 'savanna', preset: true, s: mk({ tAnim: true, taStyle: 'slash', taParticles: 'ember', swOn: true, swColor: 'orange', swWidth: 3,
-            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'bold', hbColor: 'orange', hhStyle: 'bold', hhColor: 'vivid' }) },
+            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'obsidian', hbColor: 'orange', hhStyle: 'obsidian', hhColor: 'vivid' }) },
           { id: 'p-arcade', name: 'Arcade', place: 'plains', preset: true, s: mk({ boOn: true, boColor: 'white', boWidth: 3, boAlpha: 70,
-            hbStyle: 'retro', hbColor: 'yellow', hhStyle: 'retro', hhColor: 'classic' }) }
+            hbStyle: 'stone', hbColor: 'yellow', hhStyle: 'stone', hhColor: 'classic' }) }
         ];
         var SWP = [['theme', null], ['white', '#ffffff'], ['red', '#ff4a4a'], ['orange', '#ff8a3c'], ['yellow', '#ffe066'], ['green', '#5bea6b'],
           ['cyan', '#45e3e3'], ['blue', '#4a8cff'], ['purple', '#9a6bff'], ['pink', '#ff6fa8']];
@@ -3998,7 +3999,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         // health is always red and hunger always orange-brown, so they never look alike: only how bright
         var HHP = [['classic', '#e0303a', '#c77b30'], ['vivid', '#ff3b4e', '#ffa22e'], ['pastel', '#f27a8a', '#f0b070']];
         var HHPS = HHP.map(function (p) { return [p[0], 'linear-gradient(135deg,' + p[1] + ' 50%,' + p[2] + ' 50%)']; });
-        var HSTY = [['normal', 'Minecraft'], ['retro', 'Retro'], ['bold', 'Bold'], ['framed', 'Framed'], ['modern', 'Modern'], ['slim', 'Slim']];
+        var HSTY = [['normal', 'Minecraft'], ['stone', 'Stone'], ['oak', 'Oak'], ['gold', 'Gold'], ['obsidian', 'Obsidian'], ['glass', 'Glass'], ['slim', 'Slim']];
         var SECTIONS = [
           { t: 'Animations', rows: [
             { k: 'tAnim', type: 'tog', main: true, l: 'Treasure Animations', d: 'Our own swing styles, hit punch, draw twirl and sparkles' },
@@ -4028,9 +4029,9 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             { k: 'boPulse', type: 'tog', l: 'Pulse gently', need: 'boOn' },
             { k: 'skyStyle', type: 'seg', main: true, soon: true, l: 'Sky', o: [['normal', 'Minecraft'], ['golden', 'Golden Hour'], ['aurora', 'Aurora'], ['dusk', 'Twilight'], ['dream', 'Dreamy']] }] },
           { t: 'Screen', rows: [
-            { k: 'hbStyle', type: 'seg', main: true, l: 'Hotbar', d: 'Your hotbar and XP bar. Retro: chunky slots \u00b7 Bold: thick and easy to see \u00b7 Framed: separate boxes \u00b7 Modern: a plain dark strip \u00b7 Slim: outlines only', o: HSTY },
+            { k: 'hbStyle', type: 'seg', main: true, l: 'Hotbar', d: 'Your hotbar and XP bar, drawn like a resource pack. Slim shows only the slots', o: HSTY },
             { k: 'hbColor', type: 'col', l: 'Hotbar colour', need: function (s) { return s.hbStyle !== 'normal'; }, pal: SWP, noRainbow: true },
-            { k: 'hhStyle', type: 'seg', main: true, l: 'Health and hunger', d: 'Hearts, hunger, armor and air always keep their icons. Bold and Modern are bars; Retro, Framed and Slim are icons. It follows the hotbar until you pick a different one', o: HSTY },
+            { k: 'hhStyle', type: 'seg', main: true, l: 'Health and hunger', d: 'Hearts, hunger, armor and air, in the same places as always. Slim makes them smaller. It follows the hotbar until you pick a different one', o: HSTY },
             { k: 'hhColor', type: 'col', l: 'Brightness (health / hunger)', need: function (s) { return s.hhStyle !== 'normal'; }, pal: HHPS, noRainbow: true, noCustom: true },
             { k: 'hhNums', type: 'tog', l: 'Numbers next to the bars', need: function (s) { return s.hhStyle !== 'normal'; } }] }
         ];
