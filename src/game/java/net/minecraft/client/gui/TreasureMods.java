@@ -722,6 +722,7 @@ public class TreasureMods {
 			// re-read settings ~4x/second so overlay changes apply live
 			long now = EagRuntime.steadyTimeMillis();
 			if (now - lastLoad > 250L) { reload(); lastLoad = now; }
+			GuiTreasureFreeze.liveTick(mc); // 1.7 Look editor: live preview
 
 			// switch between the Celeritas and vanilla chunk renderers when the toggle changes
 			try { org.taumc.celeritas.impl.TreasureCeleritas.setEnabled(celeritasActive()); } catch (Throwable t) {}
