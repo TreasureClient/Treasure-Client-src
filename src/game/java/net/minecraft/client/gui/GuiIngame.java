@@ -809,13 +809,13 @@ public class GuiIngame extends Gui {
 			int k = 91;
 			if (tcLayer != TC_OWN) {
 			this.zLevel = -90.0F;
-			if (TCHudStyles.hb != TCHudStyles.MC) { // Treasure Client 1.7: the hotbar style picked in your Look
-				TCHudStyles.drawHotbar(i, sr.getScaledHeight(), entityplayer.inventory.currentItem,
-						itemstack.func_190926_b() ? 0 : enumhandside == EnumHandSide.LEFT ? -1 : 1, sr.getScaleFactor());
-			} else {
+			boolean tcHb = TCHudStyles.hb != TCHudStyles.MC; // Treasure Client 1.7: the hotbar style picked in your Look
+			if (tcHb) {
+				TCHudStyles.bindWidgets(this.mc);
+			}
 			this.drawTexturedModalRect(i - 91, sr.getScaledHeight() - 22, 0, 0, 182, 22);
 			this.drawTexturedModalRect(i - 91 - 1 + entityplayer.inventory.currentItem * 20,
-					sr.getScaledHeight() - 22 - 1, 0, 22, 24, 22);
+					sr.getScaledHeight() - 22 - 1, 0, 22, 24, tcHb ? 23 : 22);
 
 			if (!itemstack.func_190926_b()) {
 				if (enumhandside == EnumHandSide.LEFT) {
@@ -824,6 +824,8 @@ public class GuiIngame extends Gui {
 					this.drawTexturedModalRect(i + 91, sr.getScaledHeight() - 23, 53, 22, 29, 24);
 				}
 			}
+			if (tcHb) {
+				this.mc.getTextureManager().bindTexture(WIDGETS_TEX_PATH);
 			}
 
 			this.zLevel = f;
@@ -921,14 +923,15 @@ public class GuiIngame extends Gui {
 			int k = (int) (this.mc.player.experience * 183.0F);
 			int l = scaledRes.getScaledHeight() - 32 + 3;
 			if (TCHudStyles.hb != TCHudStyles.MC) { // Treasure Client 1.7: XP bar to match the hotbar style
-				TCHudStyles.drawXp(x, l, this.mc.player.experience, scaledRes.getScaleFactor());
-				this.mc.getTextureManager().bindTexture(Gui.ICONS);
-			} else {
+				TCHudStyles.bindIcons(this.mc);
+			}
 			this.drawTexturedModalRect(x, l, 0, 64, 182, 5);
 
 			if (k > 0) {
 				this.drawTexturedModalRect(x, l, 0, 69, k, 5);
 			}
+			if (TCHudStyles.hb != TCHudStyles.MC) {
+				this.mc.getTextureManager().bindTexture(Gui.ICONS);
 			}
 		}
 
@@ -1208,15 +1211,9 @@ public class GuiIngame extends Gui {
 			int i3 = entityplayer.getTotalArmorValue();
 			int j3 = -1;
 
-			if (TCHudStyles.hh != TCHudStyles.MC) { // Treasure Client 1.7: health and hunger style picked in your Look
-				Entity tcRide = entityplayer.getRidingEntity();
-				TCHudStyles.drawStats(this, entityplayer, scaledRes.getScaleFactor(), i, j, flag, k1, f, i3, k,
-						foodstats.getSaturationLevel(), tcRide == null || !(tcRide instanceof EntityLivingBase),
-						TreasureMods.saturationDisplay(),
-						entityplayer.isInsideOfMaterial(Material.WATER) ? this.mc.player.getAir() : -1, l, i1, j1,
-						this.updateCounter);
-				this.mc.getTextureManager().bindTexture(Gui.ICONS);
-				return;
+			boolean tcHh = TCHudStyles.hh != TCHudStyles.MC; // Treasure Client 1.7: health and hunger style of your Look
+			if (tcHh) {
+				TCHudStyles.bindIcons(this.mc);
 			}
 
 			if (entityplayer.isPotionActive(MobEffects.REGENERATION)) {
@@ -1349,6 +1346,9 @@ public class GuiIngame extends Gui {
 
 			if (tcSatN > 0) {
 				drawSaturationOutlines();
+				if (tcHh) {
+					TCHudStyles.bindIcons(this.mc);
+				}
 			}
 
 			if (entityplayer.isInsideOfMaterial(Material.WATER)) {
@@ -1363,6 +1363,13 @@ public class GuiIngame extends Gui {
 						this.drawTexturedModalRect(i1 - k7 * 8 - 9, k2, 25, 18, 9, 9);
 					}
 				}
+			}
+			if (tcHh) {
+				this.mc.getTextureManager().bindTexture(Gui.ICONS);
+				TCHudStyles.drawNums(this, i, k1, i3, k, entity == null || !(entity instanceof EntityLivingBase), l, i1,
+						j1, j2);
+				GlStateManager.color(1.0F, 1.0F, 1.0F, 1.0F);
+				this.mc.getTextureManager().bindTexture(Gui.ICONS);
 			}
 		}
 	}
