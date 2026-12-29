@@ -1849,6 +1849,13 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 			this.fogColorBlue *= f11;
 		}
 
+		if (TCSky.active(world)) { // Treasure Client 1.7: far-away land fades into the custom sky's horizon
+			TCSky.update(world, partialTicks);
+			this.fogColorRed = TCSky.hr;
+			this.fogColorGreen = TCSky.hg;
+			this.fogColorBlue = TCSky.hb;
+		}
+
 		IBlockState iblockstate = ActiveRenderInfo.getBlockStateAtEntityViewpoint(this.mc.world, entity, partialTicks);
 
 		if (this.cloudFog) {
