@@ -32,14 +32,17 @@ public final class TCHudStyles {
 
 	/** Hotbar style and the selected slot's colour (RGB). */
 	public static int hb = MC, hbCol = 0xFFD76B;
-	/** Health and hunger style, and their colours (RGB). */
-	public static int hh = MC, hpCol = 0xE0303A, foodCol = 0xC77B30;
+	/** Icon styles (I_...) of the hearts, the hunger (and air) and the armor rows. */
+	public static final int I_MC = 0, I_CLEAN = 1, I_BOLD = 2, I_GEM = 3, I_ROUND = 4, I_LINE = 5, I_SLIM = 6;
+	public static int hp = I_MC, fd = I_MC, ar = I_MC;
+	/** Their colours (RGB). */
+	public static int hpCol = 0xE0303A, foodCol = 0xC77B30, armorCol = 0xC4CFDA;
 	/** Numbers next to the rows (custom styles only). */
 	public static boolean nums = true;
 
 	public static void reset() {
 		hb = MC; hbCol = 0xFFD76B;
-		hh = MC; hpCol = 0xE0303A; foodCol = 0xC77B30;
+		hp = fd = ar = I_MC; hpCol = 0xE0303A; foodCol = 0xC77B30; armorCol = 0xC4CFDA;
 		nums = true;
 	}
 
@@ -52,6 +55,33 @@ public final class TCHudStyles {
 		case "treasure": case "gold": case "framed": return TREASURE;
 		case "slim": return SLIM;
 		default: return MC;
+		}
+	}
+
+	private static int iconStyle(String v) {
+		switch (v) {
+		case "clean": case "strip": case "inventory": case "glass": case "fade": case "bubble": case "stone":
+		case "oak": case "retro": case "tiles": case "modern": return I_CLEAN;
+		case "bold": case "obsidian": case "neon": case "glow": return I_BOLD;
+		case "gem": case "treasure": case "gold": case "framed": return I_GEM;
+		case "round": return I_ROUND;
+		case "line": return I_LINE;
+		case "slim": return I_SLIM;
+		default: return I_MC;
+		}
+	}
+
+	/** True when any of the hearts, hunger or armor rows uses our icons. */
+	public static boolean anyIcons() {
+		return hp != I_MC || fd != I_MC || ar != I_MC;
+	}
+
+	/** Binds the icons of a row in style st (the vanilla icons for Minecraft). */
+	public static void bindRow(Minecraft mc, int st) {
+		if (st == I_MC) {
+			mc.getTextureManager().bindTexture(Gui.ICONS);
+		} else {
+			bindIcons(mc);
 		}
 	}
 
@@ -68,9 +98,13 @@ public final class TCHudStyles {
 		switch (k) {
 		case "hbStyle": hb = style(v); break;
 		case "hbColor": hbCol = hex(v, 0xFFD76B); break;
-		case "hhStyle": hh = style(v); break;
+		case "hhStyle": hp = fd = ar = iconStyle(v); break; // older pages: one style for all three
+		case "hpStyle": hp = iconStyle(v); break;
+		case "foodStyle": fd = iconStyle(v); break;
+		case "armorStyle": ar = iconStyle(v); break;
 		case "hhHp": hpCol = hex(v, 0xE0303A); break;
 		case "hhFood": foodCol = hex(v, 0xC77B30); break;
+		case "hhArmor": armorCol = hex(v, 0xC4CFDA); break;
 		case "hhNums": nums = v.equals("1"); break;
 		default: return false;
 		}
@@ -82,7 +116,7 @@ public final class TCHudStyles {
 
 	private static DynamicTexture wTex, iTex;
 	private static ResourceLocation wLoc, iLoc;
-	private static int pHb = -1, pHh = -1, pHbCol, pHp, pFood;
+	private static int pHb = -1, pHp = -1, pFd = -1, pAr = -1, pHbCol, pHpCol, pFood, pArm;
 
 	/** Binds the hotbar texture of the current style (instead of widgets.png). */
 	public static void bindWidgets(Minecraft mc) {
@@ -103,10 +137,11 @@ public final class TCHudStyles {
 			wLoc = mc.getTextureManager().getDynamicTextureLocation("tc_hud_hotbar", wTex);
 			iLoc = mc.getTextureManager().getDynamicTextureLocation("tc_hud_icons", iTex);
 		}
-		if (pHb == hb && pHh == hh && pHbCol == hbCol && pHp == hpCol && pFood == foodCol) {
+		if (pHb == hb && pHp == hp && pFd == fd && pAr == ar && pHbCol == hbCol && pHpCol == hpCol && pFood == foodCol
+				&& pArm == armorCol) {
 			return;
 		}
-		pHb = hb; pHh = hh; pHbCol = hbCol; pHp = hpCol; pFood = foodCol;
+		pHb = hb; pHp = hp; pFd = fd; pAr = ar; pHbCol = hbCol; pHpCol = hpCol; pFood = foodCol; pArm = armorCol;
 		T = wTex.getTextureData();
 		Arrays.fill(T, 0);
 		if (hb != MC) {
@@ -115,7 +150,11 @@ public final class TCHudStyles {
 		wTex.updateDynamicTexture();
 		T = iTex.getTextureData();
 		Arrays.fill(T, 0);
-		paintIcons(hb, hh, hpCol, foodCol);
+		if (hb != MC) {
+			paintXp(hb, 64, false);
+			paintXp(hb, 69, true);
+		}
+		paintIconRows();
 		iTex.updateDynamicTexture();
 		T = null;
 	}
@@ -302,38 +341,57 @@ public final class TCHudStyles {
 
 	// ---------------------------------------------------------------- icons (icons.png layout)
 
-	// O = outline, h = shine, l = light, b = colour, d = shadow, w / v = bone
-	private static final String[] HEART = { ".OO...OO.", "OhlO.ObbO", "OlbbObbbO", "ObbbbbbdO", "ObbbbbbdO", ".ObbbbdO.",
-			"..ObbdO..", "...OdO...", "....O...." };
-	private static final String[] FOOD = { "....OOOO.", "...OhlbbO", "..OlbbbbO", "..ObbbbdO", "..ObbbdO.", ".OwdddO..",
-			"OwwOOO...", "OwvO.....", ".OO......" };
-	private static final String[] CHEST = { ".OO...OO.", "OlbOOObdO", "OhlbbbbdO", "OOlbbbdOO", ".OlbbbdO.", ".ObbbbdO.",
-			".ObbbbdO.", ".ObbbddO.", ".OOOOOOO." };
-	private static final String[] BUBBLE = { "..OOOOO..", ".OhhbbbO.", "OhlbbbbbO", "OhbbbbbbO", "ObbbbbbdO", "ObbbbbbdO",
-			"ObbbbbddO", ".ObbbddO.", "..OOOOO.." };
+	// O = outline, h = shine, l = light, b = colour, d = shadow side, x = facet seam, s = drop shadow,
+	// w / v = bone, e = leaf. Each style: hearts, food, armor, air.
+	private static final String[][][] ART = new String[7][][];
+
+	static {
+		ART[I_CLEAN] = new String[][] {
+				{ ".OO...OO.", "OhlO.ObbO", "OlbbObbbO", "ObbbbbbdO", "ObbbbbbdO", ".ObbbbdO.", "..ObbdO..", "...OdO...", "....O...." },
+				{ "....OOOO.", "...OhlbbO", "..OlbbbbO", "..ObbbbdO", "..ObbbdO.", ".OwdddO..", "OwwOOO...", "OwvO.....", ".OO......" },
+				{ ".OO...OO.", "OlbOOObdO", "OhlbbbbdO", "OOlbbbdOO", ".OlbbbdO.", ".ObbbbdO.", ".ObbbbdO.", ".ObbbddO.", ".OOOOOOO." },
+				{ "..OOOOO..", ".OhhbbbO.", "OhlbbbbbO", "OhbbbbbbO", "ObbbbbbdO", "ObbbbbbdO", "ObbbbbddO", ".ObbbddO.", "..OOOOO.." } };
+		ART[I_BOLD] = new String[][] { // chunky, with a drop shadow
+				{ ".OO..OO..", "OhlOOlbO.", "OllbbbbOs", "ObbbbbdOs", ".ObbbdOs.", "..ObdOs..", "...OOs...", "....s....", "........." },
+				{ "....OOO..", "...OhlbO.", "..OlbbbOs", "..ObbbdOs", ".OObbdOs.", "OwwOOOs..", "OwvOss...", ".OOs.....", "..s......" },
+				{ "OO...OO..", "OlOOObOs.", "OhlbbbOs.", "OObbbOOs.", ".ObbbOs..", ".ObbdOs..", ".ObbdOs..", ".OOOOOs..", "..sssss.." },
+				{ ".OOOOO...", "OhhbbbOs.", "OhbbbbOs.", "ObbbbdOs.", "ObbbbdOs.", "ObbbddOs.", ".OOOOOs..", "..sssss..", "........." } };
+		ART[I_GEM] = new String[][] { // cut like a gem: light and dark faces, a gold rim
+				{ ".OO...OO.", "OhlO.OlbO", "OhllObbdO", "OlllxbbdO", "OllllxddO", ".OllxddO.", "..OlxdO..", "...OxO...", "....O...." },
+				{ "....OOOO.", "...OhlldO", "..OhllxdO", "..OllxddO", "..OlxddO.", ".OwxddO..", "OwwOOO...", "OwvO.....", ".OO......" },
+				{ ".OO...OO.", "OhlOOOldO", "OhllxbddO", "OOllxddOO", ".OllxddO.", ".OllxddO.", ".OllxddO.", ".OllxddO.", ".OOOOOOO." },
+				{ "..OOOOO..", ".OhhlbbO.", "OhllxbbdO", "OhllxbbdO", "OlllxbddO", "OlllxdddO", "OllxddddO", ".OlxdddO.", "..OOOOO.." } };
+		ART[I_ROUND] = new String[][] { // round and shiny: round hearts, an apple, a shield
+				{ ".OOO.OOO.", "OhhbObbbO", "OhbbbbbbO", "ObbbbbbbO", "ObbbbbbdO", ".ObbbbdO.", "..ObbdO..", "...OOO...", "........." },
+				{ "....Oee..", ".OOO.OOO.", "OhhbObbbO", "OhbbbbbbO", "ObbbbbbdO", "ObbbbbbdO", ".ObbbbdO.", "..OOOOO..", "........." },
+				{ ".OOOOOOO.", "OhlbbbbbO", "OlbbbbbdO", "ObbbbbbdO", "ObbbbbbdO", ".ObbbbdO.", ".ObbbbdO.", "..ObbdO..", "...OOO..." },
+				{ "..OOOOO..", ".OhhbbbO.", "OhhbbbbbO", "OhbbbbbbO", "ObbbbbbbO", "ObbbbbbdO", "ObbbbbddO", ".ObbbddO.", "..OOOOO.." } };
+		ART[I_LINE] = ART[I_CLEAN]; // drawn as outlines, see icon()
+		ART[I_SLIM] = new String[][] {
+				{ ".OO.OO.", "OhlObbO", "OlbbbdO", "ObbbbdO", ".ObbdO.", "..OdO..", "...O..." },
+				{ "...OOO.", "..OhbbO", "..ObbdO", ".OwddO.", "OwwOO..", "OwvO...", ".OO...." },
+				{ "OO...OO", "OlOOOdO", "OhbbbdO", ".ObbdO.", ".ObbdO.", ".ObbdO.", ".OOOOO." },
+				{ ".OOOOO.", "OhhbbbO", "OhbbbbO", "ObbbbdO", "ObbbbdO", "ObbbddO", ".OOOOO." } };
+	}
+
 	private static final String[] POP = { ".........", ".........", "...OOO...", "..OhbbO..", "..ObbdO..", "..ObddO..",
 			"...OOO...", ".........", "........." };
-	// 7 x 7 for Slim
-	private static final String[] HEART7 = { ".OO.OO.", "OhlObbO", "OlbbbdO", "ObbbbdO", ".ObbdO.", "..OdO..", "...O..." };
-	private static final String[] FOOD7 = { "...OOO.", "..OhbbO", "..ObbdO", ".OwddO.", "OwwOO..", "OwvO...", ".OO...." };
-	private static final String[] CHEST7 = { "OO...OO", "OlOOOdO", "OhbbbdO", ".ObbdO.", ".ObbdO.", ".ObbdO.", ".OOOOO." };
-	private static final String[] BUBBLE7 = { ".OOOOO.", "OhhbbbO", "OhbbbbO", "ObbbbdO", "ObbbbdO", "ObbbddO", ".OOOOO." };
 	private static final String[] POP7 = { ".......", ".......", "..OOO..", ".ObbdO.", ".ObddO.", "..OOO..", "......." };
 
 	// each icon style: outline, empty inside, empty inside (light part), outline of gold hearts (0 = same)
-	private static final int[][] ICO = new int[7][];
+	private static final int[][] IPAL = new int[7][];
 
 	static {
-		ICO[CLEAN] = new int[] { 0xFF101216, 0xB01E2128, 0xB02A2E37, 0 };
-		ICO[STRIP] = new int[] { 0xFF101216, 0xB01E2128, 0xB02A2E37, 0 };
-		ICO[INVENTORY] = new int[] { 0xFF1A1A1A, 0xD0373737, 0xD04A4A4A, 0 };
-		ICO[BOLD] = new int[] { 0xFF000000, 0xD81A1A1E, 0xD826262C, 0 };
-		ICO[TREASURE] = new int[] { 0xFFD49A1C, 0xD82A1D08, 0xD83A2A0E, 0xFF6E4600 };
-		ICO[SLIM] = new int[] { 0xFF141414, 0xA0202020, 0xA0303030, 0 };
+		IPAL[I_CLEAN] = new int[] { 0xFF101216, 0xB01E2128, 0xB02A2E37, 0 };
+		IPAL[I_BOLD] = new int[] { 0xFF000000, 0xD8141418, 0xD8222228, 0 };
+		IPAL[I_GEM] = new int[] { 0xFFD49A1C, 0xD82A1D08, 0xD83A2A0E, 0xFF7A5200 };
+		IPAL[I_ROUND] = new int[] { 0xFF1C1218, 0xB8281C22, 0xB83A2A32, 0 };
+		IPAL[I_LINE] = new int[] { 0, 0, 0, 0 };
+		IPAL[I_SLIM] = new int[] { 0xFF141414, 0xA0202020, 0xA0303030, 0 };
 	}
 
-	private static final int POISON = 0x86B03A, WITHER = 0x3A3A40, ABSORB = 0xFFC93A, ARMOR = 0xC4CFDA,
-			AIR = 0x5FC2FF, HUNGER = 0x7E9C3A, XP = 0x80D23B, LOST = 0xF2F2F2;
+	private static final int POISON = 0x86B03A, WITHER = 0x3A3A40, ABSORB = 0xFFC93A, AIR = 0x5FC2FF, HUNGER = 0x7E9C3A,
+			XP = 0x80D23B, LOST = 0xF2F2F2;
 
 	/**
 	 * One icon at (ox, oy). mode: 0 = full, 1 = empty, 2 = empty with a white outline (the hurt blink).
@@ -341,8 +399,9 @@ public final class TCHudStyles {
 	 */
 	private static void icon(int st, String[] art, int ox, int oy, int mode, int half, int c, int outline) {
 		int n = art.length, d = (9 - n) >> 1, mid = n == 9 ? 4 : 3;
-		int[] ic = ICO[st];
-		int hcol = shade(c, 0.62), lcol = shade(c, 0.28), bcol = argb(c, 0xFF), dcol = shade(c, -0.38);
+		int[] ic = IPAL[st];
+		int hcol = shade(c, 0.62), lcol = shade(c, 0.28), bcol = argb(c, 0xFF), dcol = shade(c, -0.38),
+				xcol = shade(c, -0.58);
 		for (int j = 0; j < n; ++j) {
 			for (int i = 0; i < n; ++i) {
 				char ch = art[j].charAt(i);
@@ -350,11 +409,19 @@ public final class TCHudStyles {
 					continue;
 				}
 				int v;
-				if (ch == 'O') v = mode == 2 ? 0xFFFFFFFF : outline != 0 ? outline : ic[0];
+				if (st == I_LINE) { // a coloured outline with a see-through middle; empty = a grey outline
+					if (ch == 's' || ch == 'e') continue;
+					if (ch == 'O') v = mode == 2 ? 0xFFFFFFFF : mode == 1 ? 0xC0A4AAB4 : bcol;
+					else if (mode != 0) v = mode == 2 ? 0x40FFFFFF : 0x30000000;
+					else v = ch == 'h' ? argb(shade(c, 0.6), 0xD0) : ch == 'w' || ch == 'v' ? 0xD0F3ECDE : argb(c, 0x98);
+				} else if (ch == 's') v = 0x80000000;
+				else if (ch == 'e') v = mode == 0 ? 0xFF4FA83A : 0xFF2F6A22;
+				else if (ch == 'O') v = mode == 2 ? 0xFFFFFFFF : outline != 0 ? outline : ic[0];
 				else if (mode != 0) v = ch == 'h' || ch == 'l' ? ic[2] : ic[1];
 				else if (ch == 'h') v = hcol;
 				else if (ch == 'l') v = lcol;
 				else if (ch == 'd') v = dcol;
+				else if (ch == 'x') v = xcol;
 				else if (ch == 'w') v = 0xFFF3ECDE;
 				else if (ch == 'v') v = 0xFFC9BDA8;
 				else v = bcol;
@@ -363,46 +430,45 @@ public final class TCHudStyles {
 		}
 	}
 
-	private static void paintIcons(int hbS, int hhS, int hp, int food) {
-		if (hbS != MC) {
-			paintXp(hbS, 64, false);
-			paintXp(hbS, 69, true);
-		}
-		if (hhS == MC) {
-			return;
-		}
-		boolean sm = hhS == SLIM;
-		String[] H = sm ? HEART7 : HEART, F = sm ? FOOD7 : FOOD, A = sm ? CHEST7 : CHEST, B = sm ? BUBBLE7 : BUBBLE,
-				P = sm ? POP7 : POP;
-		int gold = ICO[hhS][3];
-		int[] cols = { hp, POISON, WITHER };
-		for (int hc = 0; hc < 2; ++hc) { // normal and hardcore rows (the same art)
-			int v = hc * 45;
-			icon(hhS, H, 16, v, 1, 0, hp, 0);
-			icon(hhS, H, 25, v, 2, 0, hp, 0);
-			for (int k = 0; k < 3; ++k) {
-				int u = 16 + 36 * k, c = cols[k];
-				icon(hhS, H, u + 36, v, 0, 0, c, 0);
-				icon(hhS, H, u + 45, v, 0, -1, c, 0);
-				icon(hhS, H, u + 54, v, 0, 0, LOST, 0); // the health you just lost
-				icon(hhS, H, u + 63, v, 0, -1, LOST, 0);
-				icon(hhS, H, u + 144, v, 0, 0, ABSORB, gold);
-				icon(hhS, H, u + 153, v, 0, -1, ABSORB, gold);
+	/** Hearts (v 0, hardcore v 45), armor (v 9), air (v 18) and food (v 27), each in its own style and colour. */
+	private static void paintIconRows() {
+		if (hp != I_MC) {
+			String[] h = ART[hp][0];
+			int gold = IPAL[hp][3];
+			int[] cols = { hpCol, POISON, WITHER };
+			for (int hc = 0; hc < 2; ++hc) {
+				int v = hc * 45;
+				icon(hp, h, 16, v, 1, 0, hpCol, 0);
+				icon(hp, h, 25, v, 2, 0, hpCol, 0);
+				for (int k = 0; k < 3; ++k) {
+					int u = 16 + 36 * k, c = cols[k];
+					icon(hp, h, u + 36, v, 0, 0, c, 0);
+					icon(hp, h, u + 45, v, 0, -1, c, 0);
+					icon(hp, h, u + 54, v, 0, 0, LOST, 0); // the health you just lost
+					icon(hp, h, u + 63, v, 0, -1, LOST, 0);
+					icon(hp, h, u + 144, v, 0, 0, ABSORB, gold);
+					icon(hp, h, u + 153, v, 0, -1, ABSORB, gold);
+				}
 			}
 		}
-		// armor (v 9), air (v 18), food (v 27)
-		icon(hhS, A, 16, 9, 1, 0, ARMOR, 0);
-		icon(hhS, A, 25, 9, 1, 0, ARMOR, 0);
-		icon(hhS, A, 25, 9, 0, -1, ARMOR, 0);
-		icon(hhS, A, 34, 9, 0, 0, ARMOR, 0);
-		icon(hhS, B, 16, 18, 0, 0, AIR, 0);
-		icon(hhS, P, 25, 18, 0, 0, AIR, 0);
-		icon(hhS, F, 16, 27, 1, 0, food, 0);
-		icon(hhS, F, 16 + 13 * 9, 27, 1, 0, HUNGER, 0);
-		icon(hhS, F, 52, 27, 0, 0, food, 0);
-		icon(hhS, F, 61, 27, 0, 1, food, 0);
-		icon(hhS, F, 88, 27, 0, 0, HUNGER, 0);
-		icon(hhS, F, 97, 27, 0, 1, HUNGER, 0);
+		if (ar != I_MC) {
+			String[] a = ART[ar][2];
+			icon(ar, a, 16, 9, 1, 0, armorCol, 0);
+			icon(ar, a, 25, 9, 1, 0, armorCol, 0);
+			icon(ar, a, 25, 9, 0, -1, armorCol, 0);
+			icon(ar, a, 34, 9, 0, 0, armorCol, 0);
+		}
+		if (fd != I_MC) {
+			String[] f = ART[fd][1], b = ART[fd][3];
+			icon(fd, b, 16, 18, 0, 0, AIR, 0);
+			icon(fd, fd == I_SLIM ? POP7 : POP, 25, 18, 0, 0, AIR, 0);
+			icon(fd, f, 16, 27, 1, 0, foodCol, 0);
+			icon(fd, f, 16 + 13 * 9, 27, 1, 0, HUNGER, 0);
+			icon(fd, f, 52, 27, 0, 0, foodCol, 0);
+			icon(fd, f, 61, 27, 0, 1, foodCol, 0);
+			icon(fd, f, 88, 27, 0, 0, HUNGER, 0);
+			icon(fd, f, 97, 27, 0, 1, HUNGER, 0);
+		}
 	}
 
 	/** The XP bar (182 x 5 at v), in the hotbar's style. full = the filled part. */
@@ -446,23 +512,25 @@ public final class TCHudStyles {
 	 * Numbers beside the rows: health (+ absorption) and armor on the left, food on the right.
 	 * left/right = the rows' outer ends, y = the bottom health row, armorY = the armor row.
 	 */
-	public static void drawNums(GuiIngame gui, int hp, int absorb, int armor, int food, boolean showFood, int left,
+	public static void drawNums(GuiIngame gui, int health, int absorb, int armor, int food, boolean showFood, int left,
 			int right, int y, int armorY) {
 		if (!nums) {
 			return;
 		}
 		FontRenderer fr = gui.getFontRenderer();
-		String h1 = half(hp), h2 = absorb > 0 ? "+" + half(absorb) : "";
-		int tx = left - 3 - fr.getStringWidth(h1) - fr.getStringWidth(h2);
-		fr.drawStringWithShadow(h1, tx, y + 1, shade(hpCol, 0.45));
-		if (!h2.isEmpty()) {
-			fr.drawStringWithShadow(h2, tx + fr.getStringWidth(h1), y + 1, 0xFF000000 | ABSORB);
+		if (TCHudStyles.hp != I_MC) {
+			String h1 = half(health), h2 = absorb > 0 ? "+" + half(absorb) : "";
+			int tx = left - 3 - fr.getStringWidth(h1) - fr.getStringWidth(h2);
+			fr.drawStringWithShadow(h1, tx, y + 1, shade(hpCol, 0.45));
+			if (!h2.isEmpty()) {
+				fr.drawStringWithShadow(h2, tx + fr.getStringWidth(h1), y + 1, 0xFF000000 | ABSORB);
+			}
 		}
-		if (armor > 0) {
+		if (armor > 0 && ar != I_MC) {
 			String a = half(armor);
-			fr.drawStringWithShadow(a, left - 3 - fr.getStringWidth(a), armorY + 1, 0xFFE4ECF3);
+			fr.drawStringWithShadow(a, left - 3 - fr.getStringWidth(a), armorY + 1, shade(armorCol, 0.45));
 		}
-		if (showFood) {
+		if (showFood && fd != I_MC) {
 			fr.drawStringWithShadow(half(food), right + 3, y + 1, shade(foodCol, 0.45));
 		}
 	}
