@@ -15,13 +15,14 @@ import net.minecraft.world.World;
 /**
  * Treasure Client 1.7: custom skies (picked in a Look), in the Overworld only.
  *
- * <p>Styles: Day, Golden Hour, Twilight, Night, Starry Night, Galaxy, Aurora. Each one is a smooth sky
- * dome (top, middle and horizon colours), with twinkling stars, a galaxy band, northern lights, the sun
- * or the moon, as the style needs. The fog and the clouds take the sky's colours, so far-away land fades
- * into it. Only how the sky looks changes: light levels and the world's time stay as they are.
+ * <p>Styles: Clear, Golden, Twilight, Midnight, Starry, Galaxy, Aurora. Each one has its own day and night
+ * sky: a smooth dome (top, middle and horizon colours) with twinkling stars, a galaxy band, northern
+ * lights, the sun or the moon, as the style needs (Starry, Galaxy and Aurora keep a faint version in the
+ * day). The fog and the clouds take the sky's colours, so far-away land fades into it. Only how the sky
+ * looks changes: light levels and the world's time stay as they are.
  *
- * <p>"Follow day and night" off (the default): the sky stays like this all the time. On: day styles turn
- * into a starry night when the world's night comes, and night styles show a clear day sky in the day.
+ * <p>Time: follow the world (the default: day sky in the day, night sky at night), always day or always
+ * night.
  *
  * <p>Cost: one dome of 240 quads, the stars and galaxy as display lists built once, and the aurora's
  * 120 quads. About as much as the vanilla sky.
@@ -34,11 +35,13 @@ public final class TCSky {
 	public static final int MC = 0, DAY = 1, GOLDEN = 2, DUSK = 3, NIGHT = 4, STARS = 5, GALAXY = 6, AURORA = 7;
 
 	public static int style = MC;
-	public static boolean cycle;
+	/** 0 = follow the world's time, 1 = always day, 2 = always night. */
+	public static int mode;
+	private static boolean cycle;
 
 	public static void reset() {
 		style = MC;
-		cycle = false;
+		mode = 0;
 	}
 
 	/** One tcmods setting; returns false if it isn't one of ours. */
@@ -56,8 +59,11 @@ public final class TCSky {
 			}
 			return true;
 		}
-		if (k.equals("skyCycle")) {
-			cycle = v.equals("1");
+		if (k.equals("skyTime")) {
+			mode = v.equals("day") ? 1 : v.equals("night") ? 2 : 0;
+			return true;
+		}
+		if (k.equals("skyCycle")) { // older pages
 			return true;
 		}
 		return false;
@@ -70,32 +76,32 @@ public final class TCSky {
 
 	// ---------------------------------------------------------------- colours of each style
 
-	private static final int[] TOP = { 0, 0x2F6FD6, 0x3D5FAE, 0x1B1F4B, 0x050A1C, 0x04061A, 0x07041A, 0x030B17 };
-	private static final int[] MID = { 0, 0x6AA5EE, 0xE0956A, 0x6B3F7D, 0x0D1836, 0x0A1030, 0x120A2E, 0x07182A };
-	private static final int[] HOR = { 0, 0xB9DCFB, 0xFFCF86, 0xF08A6A, 0x1D2C52, 0x18224A, 0x241A4A, 0x0E2A3A };
-	/** How many stars (0..1). */
-	private static final float[] STAR_AMOUNT = { 0, 0, 0, 0.35F, 0.6F, 1.0F, 1.0F, 0.7F };
-	/** Where the sun or moon sits when the sky doesn't follow the time (degrees above the horizon). */
-	private static final float[] BODY_ELEV = { 0, 52, 7, 18, 38, 40, 0, 34 };
-	/** Where the sun's glow sits when the sky is fixed (twilight: the sun just under the horizon). */
-	private static final float[] GLOW_ELEV = { 0, 52, 7, -6, 0, 0, 0, 0 };
-
-	private static boolean isDay(int s) {
-		return s == DAY || s == GOLDEN;
-	}
-
-	private static int dayLook(int s) {
-		return isDay(s) ? s : DAY;
-	}
-
-	private static int nightLook(int s) {
-		return s == DAY ? STARS : s == GOLDEN ? NIGHT : s;
-	}
+	// day and night colours of each style: top of the sky, the middle (25 degrees up) and the horizon
+	private static final int[] TOPD = { 0, 0x2F6FD6, 0x3D5FAE, 0x6C7FD8, 0x1A3FA8, 0x1F4CB8, 0x3A3FB0, 0x2C78B8 };
+	private static final int[] MIDD = { 0, 0x6AA5EE, 0xE0956A, 0xC9A7E8, 0x3D73D6, 0x4F86DE, 0x7A7FE0, 0x7EC3E0 };
+	private static final int[] HORD = { 0, 0xB9DCFB, 0xFFCF86, 0xFFD3D8, 0x8DB6EE, 0xA6CBF5, 0xC7C4F4, 0xD8F1F4 };
+	private static final int[] TOPN = { 0, 0x040A1E, 0x0E1030, 0x1B1F4B, 0x050A1C, 0x04061A, 0x07041A, 0x030B17 };
+	private static final int[] MIDN = { 0, 0x0B1838, 0x3A2350, 0x6B3F7D, 0x0D1836, 0x0A1030, 0x120A2E, 0x07182A };
+	private static final int[] HORN = { 0, 0x1A2C55, 0x8A4A50, 0xF08A6A, 0x1D2C52, 0x18224A, 0x241A4A, 0x0E2A3A };
+	/** Stars, galaxy and aurora in the day and at night (0..1). */
+	private static final float[] STARD = { 0, 0, 0, 0, 0.05F, 0.3F, 0.18F, 0 };
+	private static final float[] STARN = { 0, 0.75F, 0.45F, 0.35F, 0.6F, 1.0F, 1.0F, 0.7F };
+	private static final float[] GALD = { 0, 0, 0, 0, 0, 0, 0.4F, 0 }, GALN = { 0, 0, 0, 0, 0, 0, 1, 0 };
+	private static final float[] AURD = { 0, 0, 0, 0, 0, 0, 0, 0.3F }, AURN = { 0, 0, 0, 0, 0, 0, 0, 1 };
+	/** The glow around the sun: how strong and its colour, in the day and at night (the sun just set). */
+	private static final float[] GLOWD = { 0, 0.28F, 0.75F, 0.45F, 0.2F, 0.25F, 0.3F, 0.3F };
+	private static final int[] GLOWDC = { 0, 0xFFFFFF, 0xFFD08A, 0xFFC2D0, 0xFFFFFF, 0xFFFFFF, 0xE0D0FF, 0xE0FFFF };
+	private static final float[] GLOWN = { 0, 0, 0.4F, 0.6F, 0, 0, 0, 0 };
+	private static final int[] GLOWNC = { 0, 0, 0xFF9A6A, 0xFF9A6A, 0, 0, 0, 0 };
+	/** Where the sun (day) and the moon (night) sit when the time is fixed (degrees up; 0 = none). */
+	private static final float[] BODYD = { 0, 52, 9, 22, 60, 48, 40, 20 };
+	private static final float[] BODYN = { 0, 40, 25, 18, 38, 40, 0, 34 };
+	/** Where the glow sits at a fixed night (the sun just under the horizon). */
+	private static final float[] GLOWN_EL = { 0, 0, -8, -6, 0, 0, 0, 0 };
 
 	// the colours of this frame (0..1), worked out by update()
 	public static float tr, tg, tb, mr, mg, mb, hr, hg, hb;
 	private static float stars, galaxy, aurora, day, rain;
-	private static int curDay, curNight;
 
 	private static float ch(int c, int sh) {
 		return (c >> sh & 255) / 255.0F;
@@ -107,30 +113,29 @@ public final class TCSky {
 
 	/** Works out this frame's sky colours (also used for the fog). */
 	public static void update(World w, float pt) {
-		int dl = dayLook(style), nl = nightLook(style);
+		int s = style;
+		cycle = mode == 0;
 		float d;
 		if (cycle) {
 			float h = MathHelper.cos(w.getCelestialAngle(pt) * ((float) Math.PI * 2F));
 			d = MathHelper.clamp((h + 0.12F) / 0.36F, 0.0F, 1.0F);
 			d = d * d * (3.0F - 2.0F * d);
 		} else {
-			d = isDay(style) ? 1.0F : 0.0F;
+			d = mode == 1 ? 1.0F : 0.0F;
 		}
 		day = d;
-		curDay = dl;
-		curNight = nl;
 		rain = w.getRainStrength(pt);
 		float[] o = TMP;
-		mixInto(TOP[nl], TOP[dl], d, o);
+		mixInto(TOPN[s], TOPD[s], d, o);
 		tr = o[0]; tg = o[1]; tb = o[2];
-		mixInto(MID[nl], MID[dl], d, o);
+		mixInto(MIDN[s], MIDD[s], d, o);
 		mr = o[0]; mg = o[1]; mb = o[2];
-		mixInto(HOR[nl], HOR[dl], d, o);
+		mixInto(HORN[s], HORD[s], d, o);
 		hr = o[0]; hg = o[1]; hb = o[2];
 		float clear = 1.0F - rain;
-		stars = STAR_AMOUNT[nl] * (1.0F - d) * clear;
-		galaxy = (nl == GALAXY ? 1.0F : 0.0F) * (1.0F - d) * clear;
-		aurora = (nl == AURORA ? 1.0F : 0.0F) * (1.0F - d) * clear;
+		stars = lerp(STARN[s], STARD[s], d) * clear;
+		galaxy = lerp(GALN[s], GALD[s], d) * clear;
+		aurora = lerp(AURN[s], AURD[s], d) * clear;
 	}
 
 	private static final float[] TMP = new float[3];
@@ -153,7 +158,7 @@ public final class TCSky {
 	public static void cloudColour(float[] c) {
 		float dr = lerp(1.0F, hr, 0.22F), dg = lerp(1.0F, hg, 0.22F), db = lerp(1.0F, hb, 0.22F);
 		float nr = Math.min(1.0F, mr * 1.7F + 0.07F), ng = Math.min(1.0F, mg * 1.7F + 0.07F), nb = Math.min(1.0F, mb * 1.7F + 0.1F);
-		float k = isDay(curDay) && day > 0 ? day : 0;
+		float k = day;
 		float y = 1.0F - rain * 0.45F;
 		c[0] = lerp(nr, dr, k) * y;
 		c[1] = lerp(ng, dg, k) * y;
@@ -191,22 +196,22 @@ public final class TCSky {
 		float clear = 1.0F - rain;
 
 		// a soft glow around the sun (strong at golden hour and twilight), following the time or fixed
-		int ls = day >= 0.5F ? curDay : curNight;
-		float ga = ls == GOLDEN ? 0.75F : ls == DUSK ? 0.6F : ls == DAY ? 0.28F : 0.0F;
-		if (cycle) ga *= Math.max(day, ls == DUSK ? 0.6F : 0.0F);
-		if (ga > 0 && clear > 0) {
+		int s = style;
+		float ga = cycle ? GLOWD[s] * day + GLOWN[s] * (1.0F - day) : mode == 1 ? GLOWD[s] : GLOWN[s];
+		int gc = (cycle ? day >= 0.5F : mode == 1) ? GLOWDC[s] : GLOWNC[s];
+		if (gc == 0) gc = GLOWDC[s];
+		if (ga > 0.01F && clear > 0) {
 			GlStateManager.pushMatrix();
 			GlStateManager.rotate(-90.0F, 0.0F, 1.0F, 0.0F);
 			if (cycle) {
 				GlStateManager.rotate(w.getCelestialAngle(pt) * 360.0F, 1.0F, 0.0F, 0.0F);
 			} else {
-				GlStateManager.rotate(90.0F - GLOW_ELEV[ls], 1.0F, 0.0F, 0.0F);
+				GlStateManager.rotate(90.0F - (mode == 1 ? BODYD[s] : GLOWN_EL[s]), 1.0F, 0.0F, 0.0F);
 			}
-			int gc = ls == GOLDEN ? 0xFFD08A : ls == DUSK ? 0xFF9A6A : 0xFFFFFF;
-			glow(gc, ga * clear, ls == DAY ? 22.0F : 40.0F, true);
+			glow(gc, ga * clear, s == 1 || mode == 1 && s >= 4 ? 24.0F : 40.0F, true);
 			GlStateManager.popMatrix();
 		}
-		boolean sunUp = cycle || isDay(style);
+		boolean sunUp = mode == 1;
 
 		// additive: stars, galaxy, aurora, sun and moon
 		GlStateManager.tryBlendFuncSeparate(RealOpenGLEnums.GL_SRC_ALPHA, RealOpenGLEnums.GL_ONE,
@@ -231,11 +236,11 @@ public final class TCSky {
 			GlStateManager.color(1.0F, 1.0F, 1.0F, clear);
 			rg.tcSunMoon(true, true, 1.0F);
 		} else {
-			float e = BODY_ELEV[style];
+			float e = sunUp ? BODYD[s] : BODYN[s];
 			if (e > 0) {
 				GlStateManager.rotate(sunUp ? 90.0F - e : 270.0F - e, 1.0F, 0.0F, 0.0F);
-				GlStateManager.color(1.0F, 1.0F, 1.0F, clear * (style == DUSK ? 0.7F : 1.0F));
-				rg.tcSunMoon(sunUp, !sunUp, style == GOLDEN ? 1.45F : 1.0F);
+				GlStateManager.color(1.0F, 1.0F, 1.0F, clear * (!sunUp && s == DUSK ? 0.7F : 1.0F));
+				rg.tcSunMoon(sunUp, !sunUp, sunUp && s == GOLDEN ? 1.45F : 1.0F);
 			}
 		}
 		GlStateManager.popMatrix();

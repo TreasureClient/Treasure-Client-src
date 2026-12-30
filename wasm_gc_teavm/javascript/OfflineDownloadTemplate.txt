@@ -3201,7 +3201,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
       pauseUnfocused:false,
       reachDisp:false, reachStyle:'box', combo:false, itemCount:false, icArrow:true, icPearl:true, icGapple:true, icTotem:true, icPotion:true, icBlocks:false, icHideZero:true,
       sbOn:false, sbNoNums:true, sbScale:100, sbBg:'normal', boOn:false, boColor:'black', boWidth:2, boAlpha:40, boFill:false, boGlow:false, boPulse:false, swOn:false, swColor:'theme', swWidth:2, swAxes:false,
-      hbStyle:'normal', hbColor:'theme', hhStyle:'normal', hhColor:'classic', hhNums:true, skyStyle:'normal', skyCycle:false,
+      hbStyle:'normal', hbColor:'theme', hhStyle:'normal', hhColor:'classic', hhNums:true, skyStyle:'normal', skyTime:'world', hpStyle:'normal', hpColor:'red', foodStyle:'normal', foodColor:'brown', armorStyle:'normal', armorColor:'silver',
       zoom:false, zoomLevel:30, zoomKeyCode:'KeyC', zoomKeyLabel:'C', smoothZoom:false, zoomSpeed:8,
       resolutionScale:100,
       theme:'normal', themeTitles:{}, themeBg:{}, themeBlur:{}, titleFont:"'Outfit', system-ui, sans-serif",
@@ -3460,13 +3460,17 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           // 1.7 Looks: hotbar, health and hunger styles
           'hbStyle=' + (state.hbStyle || 'normal'),
           'hbColor=' + (state.hbColor === 'theme' || !state.hbColor || state.hbColor === 'rainbow' ? tcAccentHex() : tcColorOut(state.hbColor, {white:'ffffff', red:'ff4a4a', orange:'ff8a3c', yellow:'ffe066', green:'5bea6b', cyan:'45e3e3', blue:'4a8cff', purple:'9a6bff', pink:'ff6fa8'}, 'ffd76b')),
-          'hhStyle=' + (state.hhStyle || 'normal'),
-          'hhHp=' + tcHhColors(state.hhColor)[0],
-          'hhFood=' + tcHhColors(state.hhColor)[1],
+          // hearts, hunger and armor: each its own style and colour (older settings had one style for all)
+          'hpStyle=' + (state.hpStyle || state.hhStyle || 'normal'),
+          'foodStyle=' + (state.foodStyle || state.hhStyle || 'normal'),
+          'armorStyle=' + (state.armorStyle || state.hhStyle || 'normal'),
+          'hhHp=' + tcColorOut(state.hpColor || 'red', {red:'e0303a', pink:'ff6f9c', orange:'ff8a3c', purple:'a66bff', blue:'4f9cff', white:'f0f0f0'}, 'e0303a'),
+          'hhFood=' + tcColorOut(state.foodColor || 'brown', {brown:'c77b30', orange:'ff9a3c', red:'d9483b', yellow:'f2c94c', pink:'ff8fb0', white:'f0e6d2'}, 'c77b30'),
+          'hhArmor=' + tcColorOut(state.armorColor || 'silver', {silver:'c4cfda', gold:'f2c94c', diamond:'5fe0e0', netherite:'6a6470', blue:'6fa8ff', white:'f4f4f4'}, 'c4cfda'),
           'hhNums=' + (state.hhNums === false ? 0 : 1),
           // 1.7 Looks: the sky
           'skyStyle=' + (state.skyStyle || 'normal'),
-          'skyCycle=' + (state.skyCycle ? 1 : 0)
+          'skyTime=' + (state.skyTime || 'world')
         ];
         // mod settings from the game's Video Settings ("vs" keys)
         if (state.vs && typeof state.vs === 'object') Object.keys(state.vs).forEach(function (k) { parts.push(k + '=' + state.vs[k]); });
@@ -5019,24 +5023,31 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           taBlockHit: true, taEat: true, taThrow: true, taTotemFx: true, taHitFx: true,
           swOn: false, swColor: 'theme', swWidth: 2, swAxes: false,
           boOn: false, boColor: 'black', boWidth: 2, boAlpha: 40, boFill: false, boGlow: false, boPulse: false,
-          skyStyle: 'normal', skyCycle: false, hbStyle: 'normal', hbColor: 'theme', hhStyle: 'normal', hhColor: 'classic', hhNums: true };
+          skyStyle: 'normal', skyTime: 'world', hbStyle: 'normal', hbColor: 'theme',
+          hpStyle: 'normal', hpColor: 'red', foodStyle: 'normal', foodColor: 'brown', armorStyle: 'normal', armorColor: 'silver', hhNums: true };
         // style names from earlier 1.7 builds, and colour pairs that were removed
         var OLDST = { round: 'clean', glow: 'bold', neon: 'bold', obsidian: 'bold', tiles: 'inventory', retro: 'inventory', stone: 'inventory', oak: 'inventory',
           bubble: 'clean', fade: 'clean', glass: 'clean', modern: 'strip', gold: 'treasure', framed: 'treasure' };
-        var OLDHH = { royal: 'classic', theme: 'classic', mono: 'classic' };
+        // the hotbar style that goes with each icon style (a hotbar pick also changes icons that matched it)
+        var ICONOF = { normal: 'normal', clean: 'clean', strip: 'clean', inventory: 'clean', bold: 'bold', treasure: 'gem', slim: 'slim' };
+        // Looks from before hearts, hunger and armor had their own styles and colours
+        var OLDHC = { classic: ['red', 'brown'], vivid: ['#ff3b4e', '#ffa22e'], pastel: ['#f27a8a', '#f0b070'] };
         var KEYS = Object.keys(DEF);
         var mk = function (o) { var s = {}, k; for (k in DEF) s[k] = DEF[k]; if (o) for (k in o) if (Object.prototype.hasOwnProperty.call(DEF, k) && o[k] !== undefined && o[k] !== null) s[k] = o[k];
-          if (OLDST[s.hbStyle]) s.hbStyle = OLDST[s.hbStyle]; if (OLDST[s.hhStyle]) s.hhStyle = OLDST[s.hhStyle]; if (OLDHH[s.hhColor]) s.hhColor = OLDHH[s.hhColor]; if (s.skyStyle === 'dream') s.skyStyle = 'golden'; return s; };
+          if (OLDST[s.hbStyle]) s.hbStyle = OLDST[s.hbStyle];
+          if (o && o.hhStyle !== undefined && o.hpStyle === undefined) { var ic = ICONOF[OLDST[o.hhStyle] || o.hhStyle] || 'normal'; s.hpStyle = s.foodStyle = s.armorStyle = ic; }
+          if (o && o.hhColor && o.hpColor === undefined) { var hc = OLDHC[o.hhColor] || OLDHC.classic; s.hpColor = hc[0]; s.foodColor = hc[1]; }
+          if (s.skyStyle === 'dream') s.skyStyle = 'golden'; return s; };
         var PRESETS = [
           { id: 'p-classic', name: 'Classic', place: 'forest', preset: true, s: mk({}) },
           { id: 'p-treasure', name: 'Treasure', place: 'forest', preset: true, s: mk({ tAnim: true, taStyle: 'treasure', taParticles: 'treasure', swOn: true, swColor: 'theme',
-            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'treasure', hbColor: 'theme', hhStyle: 'treasure', hhColor: 'classic' }) },
+            boOn: true, boColor: 'yellow', boGlow: true, skyStyle: 'golden', hbStyle: 'treasure', hbColor: 'theme', hpStyle: 'gem', foodStyle: 'gem', armorStyle: 'gem' }) },
           { id: 'p-frost', name: 'Frost', place: 'snowy', preset: true, s: mk({ tAnim: true, taStyle: 'smooth', taParticles: 'frost', swOn: true, swColor: 'cyan',
-            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'clean', hbColor: 'cyan', hhStyle: 'clean', hhColor: 'pastel' }) },
+            boOn: true, boColor: 'cyan', boGlow: true, boPulse: true, skyStyle: 'aurora', hbStyle: 'clean', hbColor: 'cyan', hpStyle: 'round', foodStyle: 'round', armorStyle: 'round', hpColor: 'pink', armorColor: 'diamond' }) },
           { id: 'p-ember', name: 'Ember', place: 'savanna', preset: true, s: mk({ tAnim: true, taStyle: 'slash', taParticles: 'ember', swOn: true, swColor: 'orange', swWidth: 3,
-            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'bold', hbColor: 'orange', hhStyle: 'bold', hhColor: 'vivid' }) },
+            boOn: true, boColor: 'orange', boFill: true, boAlpha: 60, skyStyle: 'dusk', hbStyle: 'bold', hbColor: 'orange', hpStyle: 'bold', foodStyle: 'bold', armorStyle: 'bold', foodColor: 'orange' }) },
           { id: 'p-arcade', name: 'Arcade', place: 'plains', preset: true, s: mk({ boOn: true, boColor: 'white', boWidth: 3, boAlpha: 70,
-            hbStyle: 'inventory', hbColor: 'yellow', hhStyle: 'inventory', hhColor: 'classic' }) }
+            hbStyle: 'inventory', hbColor: 'yellow', hpStyle: 'clean', foodStyle: 'clean', armorStyle: 'clean' }) }
         ];
         var SWP = [['theme', null], ['white', '#ffffff'], ['red', '#ff4a4a'], ['orange', '#ff8a3c'], ['yellow', '#ffe066'], ['green', '#5bea6b'],
           ['cyan', '#45e3e3'], ['blue', '#4a8cff'], ['purple', '#9a6bff'], ['pink', '#ff6fa8']];
@@ -5044,9 +5055,12 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           ['cyan', '#00ffff'], ['blue', '#3377ff'], ['purple', '#aa44ff'], ['pink', '#ff55cc']];
         // health and hunger colours come in pairs: [name, health, hunger]
         // health is always red and hunger always orange-brown, so they never look alike: only how bright
-        var HHP = [['classic', '#e0303a', '#c77b30'], ['vivid', '#ff3b4e', '#ffa22e'], ['pastel', '#f27a8a', '#f0b070']];
-        var HHPS = HHP.map(function (p) { return [p[0], 'linear-gradient(135deg,' + p[1] + ' 50%,' + p[2] + ' 50%)']; });
-        var SKYO = [['normal', 'Minecraft'], ['day', 'Clear Day'], ['golden', 'Golden Hour'], ['dusk', 'Twilight'], ['night', 'Night'], ['stars', 'Starry Night'], ['galaxy', 'Galaxy'], ['aurora', 'Aurora']];
+        // colours for hearts, hunger and armor (and any colour with Custom)
+        var HPAL = [['red', '#e0303a'], ['pink', '#ff6f9c'], ['orange', '#ff8a3c'], ['purple', '#a66bff'], ['blue', '#4f9cff'], ['white', '#f0f0f0']];
+        var FPAL = [['brown', '#c77b30'], ['orange', '#ff9a3c'], ['red', '#d9483b'], ['yellow', '#f2c94c'], ['pink', '#ff8fb0'], ['white', '#f0e6d2']];
+        var APAL = [['silver', '#c4cfda'], ['gold', '#f2c94c'], ['diamond', '#5fe0e0'], ['netherite', '#6a6470'], ['blue', '#6fa8ff'], ['white', '#f4f4f4']];
+        var ISTY = [['normal', 'Minecraft'], ['clean', 'Clean'], ['bold', 'Bold'], ['gem', 'Gem'], ['round', 'Round'], ['line', 'Line'], ['slim', 'Slim']];
+        var SKYO = [['normal', 'Minecraft'], ['day', 'Clear'], ['golden', 'Golden'], ['dusk', 'Twilight'], ['night', 'Midnight'], ['stars', 'Starry'], ['galaxy', 'Galaxy'], ['aurora', 'Aurora']];
         var HSTY = [['normal', 'Minecraft'], ['clean', 'Clean'], ['strip', 'Strip'], ['inventory', 'Inventory'], ['bold', 'Bold'], ['treasure', 'Treasure'], ['slim', 'Slim']];
         var SECTIONS = [
           { t: 'Animations', rows: [
@@ -5075,15 +5089,19 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
             { k: 'boFill', type: 'tog', l: 'Fill the sides', need: 'boOn' },
             { k: 'boGlow', type: 'tog', l: 'Soft glow', need: 'boOn' },
             { k: 'boPulse', type: 'tog', l: 'Pulse gently', need: 'boOn' },
-            { k: 'skyStyle', type: 'seg', main: true, l: 'Sky', d: 'Only how the sky looks: light and the time stay the same. Far-away land and clouds fade into it',
+            { k: 'skyStyle', type: 'seg', main: true, l: 'Sky', d: 'Each sky has its own day and night. Only how the sky looks changes: light and the time stay the same',
               o: SKYO },
-            { k: 'skyCycle', type: 'tog', l: 'Follow day and night', d: 'Off: this sky all the time. On: day skies turn starry at night, and night skies show a clear day in the daytime', need: function (s) { return s.skyStyle !== 'normal'; } }] },
+            { k: 'skyTime', type: 'seg', l: 'Time', need: function (s) { return s.skyStyle !== 'normal'; }, o: [['world', 'Follow the world'], ['day', 'Always day'], ['night', 'Always night']] }] },
           { t: 'Screen', rows: [
             { k: 'hbStyle', type: 'seg', main: true, l: 'Hotbar', d: 'Your hotbar and XP bar. Clean: separate slots \u00b7 Strip: one dark strip \u00b7 Inventory: like your inventory \u00b7 Bold: thick black frame \u00b7 Treasure: gold corners \u00b7 Slim: outlines only', o: HSTY },
             { k: 'hbColor', type: 'col', l: 'Hotbar colour', need: function (s) { return s.hbStyle !== 'normal'; }, pal: SWP, noRainbow: true },
-            { k: 'hhStyle', type: 'seg', main: true, l: 'Health and hunger', d: 'Hearts, hunger, armor and air, in the same places as always. Slim makes them smaller. It follows the hotbar until you pick a different one', o: HSTY },
-            { k: 'hhColor', type: 'col', l: 'Brightness (health / hunger)', need: function (s) { return s.hhStyle !== 'normal'; }, pal: HHPS, noRainbow: true, noCustom: true },
-            { k: 'hhNums', type: 'tog', l: 'Numbers next to the bars', need: function (s) { return s.hhStyle !== 'normal'; } }] }
+            { k: 'hpStyle', type: 'seg', main: true, l: 'Hearts', d: 'Each style has its own hearts. Poison, wither and golden hearts keep their colours', o: ISTY },
+            { k: 'hpColor', type: 'col', l: 'Heart colour', need: function (s) { return s.hpStyle !== 'normal'; }, pal: HPAL, noRainbow: true },
+            { k: 'foodStyle', type: 'seg', main: true, l: 'Hunger', d: 'The hunger bar and the air bubbles. Round uses apples', o: ISTY },
+            { k: 'foodColor', type: 'col', l: 'Hunger colour', need: function (s) { return s.foodStyle !== 'normal'; }, pal: FPAL, noRainbow: true },
+            { k: 'armorStyle', type: 'seg', main: true, l: 'Armor', d: 'Round uses shields', o: ISTY },
+            { k: 'armorColor', type: 'col', l: 'Armor colour', need: function (s) { return s.armorStyle !== 'normal'; }, pal: APAL, noRainbow: true },
+            { k: 'hhNums', type: 'tog', l: 'Numbers next to the bars', need: function (s) { return s.hpStyle !== 'normal' || s.foodStyle !== 'normal' || s.armorStyle !== 'normal'; } }] }
         ];
 
         // ---- the Looks you made (the presets are built in) ----
@@ -5093,6 +5111,16 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           } catch (e) { return []; }
         };
         var mine = loadMine();
+        // settings saved before hearts, hunger and armor had their own styles: move them over once
+        if (state.hhStyle !== undefined || state.hhColor !== undefined || state.skyCycle !== undefined) {
+          var oldS = state.hhStyle, oldC = state.hhColor;
+          if (oldS && oldS !== 'normal' && (state.hpStyle || 'normal') === 'normal' && (state.foodStyle || 'normal') === 'normal' && (state.armorStyle || 'normal') === 'normal') {
+            var icS = ICONOF[OLDST[oldS] || oldS] || 'normal'; state.hpStyle = state.foodStyle = state.armorStyle = icS;
+          }
+          if (oldC && OLDHC[oldC] && (state.hpColor || 'red') === 'red') { state.hpColor = OLDHC[oldC][0]; state.foodColor = OLDHC[oldC][1]; }
+          delete state.hhStyle; delete state.hhColor; delete state.skyCycle;
+          try { save(); writeModsToEngine(); } catch (e) {}
+        }
         var saveMine = function () { try { localStorage.setItem(LKEY, JSON.stringify(mine)); } catch (e) {} };
         var allLooks = function () { return PRESETS.concat(mine); };
 
@@ -5270,7 +5298,7 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
           var c = [];
           if (s.skyStyle && s.skyStyle !== 'normal') c.push(label(SKYO, s.skyStyle) + ' sky');
           if (s.hbStyle && s.hbStyle !== 'normal') c.push(label(HSTY, s.hbStyle) + ' hotbar');
-          if (s.hhStyle && s.hhStyle !== 'normal') c.push(label(HSTY, s.hhStyle) + ' health');
+          if (s.hpStyle && s.hpStyle !== 'normal') c.push(label(ISTY, s.hpStyle) + ' hearts');
           if (s.tAnim) c.push(label(SECTIONS[0].rows[1].o, s.taStyle) + ' swing');
           if (s.swOn) c.push('Sword outline');
           if (s.boOn) c.push('Block outline');
@@ -5363,7 +5391,10 @@ window.__tcRefocusGame = function(){ try { var gf = document.getElementById("gam
         $$('input[data-lkr]', secs).forEach(function (sl) { sl.addEventListener('input', function () { draft[sl.dataset.lkr] = parseInt(sl.value, 10); refreshRows(); }); });
         $$('.tc-seg[data-lks]', secs).forEach(function (seg) { $$('button', seg).forEach(function (b) { b.addEventListener('click', function () {
           var k = seg.dataset.lks;
-          if (k === 'hbStyle' && draft.hhStyle === draft.hbStyle) draft.hhStyle = b.dataset.val; // a pair stays a pair; pick another to mix
+          if (k === 'hbStyle') { // icons that matched the old hotbar follow the new one; pick another to mix
+            var was = ICONOF[draft.hbStyle] || 'normal', now = ICONOF[b.dataset.val] || 'normal';
+            ['hpStyle', 'foodStyle', 'armorStyle'].forEach(function (q) { if (draft[q] === was) draft[q] = now; });
+          }
           draft[k] = b.dataset.val; refreshRows(); }); }); });
         $$('input[data-lkc]', secs).forEach(function (inp) { inp.addEventListener('input', function () { draft[inp.dataset.lkc] = String(inp.value).toLowerCase(); refreshRows(); }); });
         // Swing: your real hand swings, on your screen only

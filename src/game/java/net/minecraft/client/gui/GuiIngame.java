@@ -1211,9 +1211,10 @@ public class GuiIngame extends Gui {
 			int i3 = entityplayer.getTotalArmorValue();
 			int j3 = -1;
 
-			boolean tcHh = TCHudStyles.hh != TCHudStyles.MC; // Treasure Client 1.7: health and hunger style of your Look
+			// Treasure Client 1.7: hearts, hunger and armor styles of your Look (each row binds its own icons)
+			boolean tcHh = TCHudStyles.anyIcons();
 			if (tcHh) {
-				TCHudStyles.bindIcons(this.mc);
+				TCHudStyles.bindRow(this.mc, TCHudStyles.ar);
 			}
 
 			if (entityplayer.isPotionActive(MobEffects.REGENERATION)) {
@@ -1238,6 +1239,9 @@ public class GuiIngame extends Gui {
 				}
 			}
 
+			if (tcHh) {
+				TCHudStyles.bindRow(this.mc, TCHudStyles.hp);
+			}
 			for (int j5 = MathHelper.ceil((f + (float) k1) / 2.0F) - 1; j5 >= 0; --j5) {
 				int k5 = 16;
 
@@ -1305,6 +1309,9 @@ public class GuiIngame extends Gui {
 			Entity entity = entityplayer.getRidingEntity();
 
 			tcSatN = 0;
+			if (tcHh) {
+				TCHudStyles.bindRow(this.mc, TCHudStyles.fd);
+			}
 			if (entity == null || !(entity instanceof EntityLivingBase)) {
 				for (int l5 = 0; l5 < 10; ++l5) {
 					int j6 = j1;
@@ -1347,7 +1354,7 @@ public class GuiIngame extends Gui {
 			if (tcSatN > 0) {
 				drawSaturationOutlines();
 				if (tcHh) {
-					TCHudStyles.bindIcons(this.mc);
+					TCHudStyles.bindRow(this.mc, TCHudStyles.fd);
 				}
 			}
 
