@@ -14,6 +14,9 @@ public class ResourceLocation implements Comparable<ResourceLocation> {
 	
 	public Object cachedPointer = null;
 	public int cachedPointerType = 0;
+	/** Treasure Client 1.7: the inventory style's picture for this one (TCInvStyles). */
+	public int tcInvGen = -1;
+	public ResourceLocation tcInvTo;
 
 	public static final int CACHED_POINTER_NONE = 0;
 	public static final int CACHED_POINTER_TEXTURE = 1;
