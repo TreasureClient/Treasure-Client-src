@@ -136,7 +136,8 @@ public abstract class GuiContainer extends GuiScreen {
 				int j1 = slot.xDisplayPosition;
 				int k1 = slot.yDisplayPosition;
 				GlStateManager.colorMask(true, true, true, false);
-				this.drawGradientRect(j1, k1, j1 + 16, k1 + 16, -2130706433, -2130706433);
+				int tcHov = net.minecraft.client.gui.TCInvStyles.hover(); // Treasure Client 1.7: hover in your Look's colour
+				this.drawGradientRect(j1, k1, j1 + 16, k1 + 16, tcHov, tcHov);
 				GlStateManager.colorMask(true, true, true, true);
 				GlStateManager.enableLighting();
 				GlStateManager.enableDepth();
@@ -144,7 +145,9 @@ public abstract class GuiContainer extends GuiScreen {
 		}
 
 		RenderHelper.disableStandardItemLighting();
+		net.minecraft.client.gui.FontRenderer.tcInvText = net.minecraft.client.gui.TCInvStyles.textColour(); // titles readable on dark styles
 		this.drawGuiContainerForegroundLayer(mouseX, mouseY);
+		net.minecraft.client.gui.FontRenderer.tcInvText = 0;
 		RenderHelper.enableGUIStandardItemLighting();
 		InventoryPlayer inventoryplayer = this.mc.player.inventory;
 		ItemStack itemstack = this.draggedStack.func_190926_b() ? inventoryplayer.getItemStack() : this.draggedStack;
@@ -283,7 +286,7 @@ public abstract class GuiContainer extends GuiScreen {
 
 		if (!flag1) {
 			if (flag) {
-				drawRect(i, j, i + 16, j + 16, -2130706433);
+				drawRect(i, j, i + 16, j + 16, net.minecraft.client.gui.TCInvStyles.hover());
 			}
 
 			GlStateManager.enableDepth();

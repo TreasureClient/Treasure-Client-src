@@ -36,6 +36,9 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
 
 	public void bindTexture(ResourceLocation resource) {
 		int glTex;
+		if (net.minecraft.client.gui.TCInvStyles.style != 0) { // Treasure Client 1.7: inventory style of your Look
+			resource = net.minecraft.client.gui.TCInvStyles.swap(this, resource);
+		}
 		if (resource.cachedPointerType == ResourceLocation.CACHED_POINTER_TEXTURE) {
 			TextureUtil.bindTexture(glTex = ((ITextureObject) resource.cachedPointer).getGlTextureId());
 		} else {
@@ -143,8 +146,9 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
 			// Treasure Client: skins, capes and server icons get a one-time name ("eagler:.../tex_N")
 			// that is never loaded again. They stayed in the map with their pixels for the whole
 			// session, so every player seen added more for the garbage collector to walk.
-			if ("eagler".equals(textureLocation.getResourceDomain())
-					&& textureLocation.getResourcePath().contains("/tex_")) {
+			if (("eagler".equals(textureLocation.getResourceDomain())
+					&& textureLocation.getResourcePath().contains("/tex_"))
+					|| textureLocation.getResourcePath().startsWith("dynamic/tc_inv_")) { // old inventory style pictures
 				this.mapTextureObjects.remove(textureLocation);
 				if (textureLocation.cachedPointer == itextureobject) {
 					textureLocation.cachedPointer = null;
@@ -155,6 +159,7 @@ public class TextureManager implements ITickable, IResourceManagerReloadListener
 	}
 
 	public void onResourceManagerReload(IResourceManager resourceManager) {
+		net.minecraft.client.gui.TCInvStyles.reloaded(); // remake inventory style pictures from the new pack
 		LayeredColorMaskTexture.tcClearCache(); // Treasure Client: decoded banner pictures
 		Config.dbg("*** Reloading textures ***");
         Config.log("Resource packs: " + Config.getResourcePackNames());

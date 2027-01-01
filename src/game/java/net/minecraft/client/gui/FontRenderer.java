@@ -392,7 +392,13 @@ public class FontRenderer implements IResourceManagerReloadListener {
 	/**
 	 * Draws the specified string.
 	 */
+	/** Treasure Client 1.7: while an inventory style draws titles, Minecraft's dark grey becomes this (0 = off). */
+	public static int tcInvText = 0;
+
 	public int drawString(String text, float x, float y, int color, boolean dropShadow) {
+		if (tcInvText != 0 && (color & 0xFFFFFF) == 0x404040) {
+			color = (color & 0xFF000000) | tcInvText;
+		}
 		GlStateManager.enableAlpha();
 		this.resetStyles();
 		int i;
