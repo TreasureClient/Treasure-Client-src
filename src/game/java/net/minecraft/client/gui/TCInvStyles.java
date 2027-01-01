@@ -216,6 +216,9 @@ public class TCInvStyles {
 			}
 		}
 		int[] pal = palette();
+		for (int i = 0; i < pal.length; ++i) { // this engine's pictures keep red and blue the other way round
+			pal[i] = ImageData.swapRB(pal[i]);
+		}
 		for (int i = 0; i < n; ++i) {
 			int k = fin[i];
 			if (k != KEEP) {

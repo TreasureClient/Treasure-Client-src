@@ -147,6 +147,8 @@ public final class TCHudStyles {
 		if (hb != MC) {
 			paintWidgets(hb, hbCol);
 		}
+		// we paint in ARGB; this engine's pictures keep red and blue the other way round
+		net.lax1dude.eaglercraft.opengl.ImageData.swapRB(T);
 		wTex.updateDynamicTexture();
 		T = iTex.getTextureData();
 		Arrays.fill(T, 0);
@@ -155,6 +157,7 @@ public final class TCHudStyles {
 			paintXp(hb, 69, true);
 		}
 		paintIconRows();
+		net.lax1dude.eaglercraft.opengl.ImageData.swapRB(T);
 		iTex.updateDynamicTexture();
 		T = null;
 	}

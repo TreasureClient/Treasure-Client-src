@@ -1347,16 +1347,24 @@ public class PlatformInput {
 			+ "} catch (e) { w.__tcRawFailed = true; el.requestPointerLock(); }")
 	private static native void tcRequestRawLock(HTMLElement el);
 
+	@JSBody(params = {}, script = "return /\\bCrOS\\b/.test(navigator.userAgent);")
+	private static native boolean tcIsChromeOS();
+
 	/** When the mouse was last captured: the first moves after that can be one big jump. */
 	private static long tcLockedAt = -1000L;
 
 	private static void callRequestPointerLock(HTMLElement el) {
 		switch(pointerLockSupported) {
 		case POINTER_LOCK_CORE:
-			// Treasure Client: plain lock. Raw mouse movement (tcRequestRawLock) made the random view
-			// jumps worse on Chromebooks (it sends the touchpad's unsmoothed movement), 2026-11-20.
+			// Treasure Client: raw mouse movement (like Minecraft Java's Raw Input), so Chrome and Edge on
+			// Windows stop sending huge made-up moves that jerk your view. Plain lock on Chromebooks: there
+			// raw movement is the touchpad's unsmoothed movement, which made jumps worse (2026-11-20).
 			try {
-				el.requestPointerLock();
+				if(tcIsChromeOS()) {
+					el.requestPointerLock();
+				}else {
+					tcRequestRawLock(el);
+				}
 			}catch(Throwable t) {
 			}
 			break;

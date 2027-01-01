@@ -486,6 +486,7 @@ public final class TCSky {
 			int a = 150 + rnd.nextInt(105);
 			px[y * w + x] = a << 24 | 0xF4F0FF;
 		}
+		net.lax1dude.eaglercraft.opengl.ImageData.swapRB(px); // ARGB to this engine's order (red and blue the other way round)
 		galTex.updateDynamicTexture();
 		galLoc = Minecraft.getMinecraft().getTextureManager().getDynamicTextureLocation("tc_sky_galaxy", galTex);
 		Minecraft.getMinecraft().getTextureManager().bindTexture(galLoc);
