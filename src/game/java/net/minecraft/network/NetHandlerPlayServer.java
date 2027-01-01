@@ -665,6 +665,10 @@ public class NetHandlerPlayServer implements INetHandlerPlayServer, ITickable {
 			this.playerEntity.stopActiveHand();
 			return;
 
+		case STAB: // Treasure Client: spear jab (singleplayer and Practice)
+			net.minecraft.tcpvp.TCSpear.jab(this.playerEntity);
+			return;
+
 		case START_DESTROY_BLOCK:
 		case ABORT_DESTROY_BLOCK:
 		case STOP_DESTROY_BLOCK:

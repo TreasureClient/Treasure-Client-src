@@ -546,8 +546,8 @@ public final class TCPractice {
 			h[0] = ench(via("netherite_sword", 1), Enchantments.SHARPNESS, 5, Enchantments.SWEEPING_EDGE, 3,
 					Enchantments.UNBREAKING, 3, Enchantments.KNOCKBACK, 1);
 			h[1] = ench(via("netherite_axe", 1), Enchantments.SHARPNESS, 5, Enchantments.UNBREAKING, 3);
-			h[2] = TCMace.addLore(ench(via("netherite_spear", 1), Enchantments.SHARPNESS, 5, Enchantments.UNBREAKING, 3),
-					"Lunge III");
+			h[2] = TCMace.addEnch(ench(via("netherite_spear", 1), Enchantments.SHARPNESS, 5, Enchantments.UNBREAKING, 3),
+					TCSpear.LUNGE, 3);
 			h[3] = TCMace.addEnch(TCMace.addEnch(ench(via("mace", 1), Enchantments.UNBREAKING, 3), TCMace.WIND_BURST, 1),
 					TCMace.DENSITY, 5);
 			h[4] = TCMace.addEnch(ench(via("mace", 1), Enchantments.UNBREAKING, 3), TCMace.BREACH, 4);

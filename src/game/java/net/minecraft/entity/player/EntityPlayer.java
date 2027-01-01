@@ -1124,6 +1124,12 @@ public abstract class EntityPlayer extends EntityLivingBase {
 	 */
 	public double tcImpulseY = Double.NaN;
 
+	/** Treasure Client: set by TCSpear during a spear jab (full strength, no critical hit). */
+	public boolean tcJabbing;
+	/** Treasure Client: speed (blocks per tick) and last position, for the spear charge (TCSpear). */
+	public double tcVelX, tcVelY, tcVelZ, tcLastX = Double.NaN, tcLastY, tcLastZ;
+	public java.util.HashMap<Integer, Integer> tcSpearContact;
+
 	public void attackTargetEntityWithCurrentItem(Entity targetEntity) {
 		if (targetEntity.canBeAttackedWithItem()) {
 			if (!targetEntity.hitByEntity(this)) {
@@ -1138,7 +1144,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
 							EnumCreatureAttribute.UNDEFINED);
 				}
 
-				float f2 = this.getCooledAttackStrength(0.5F);
+				float f2 = this.tcJabbing ? 1.0F : this.getCooledAttackStrength(0.5F);
 				f = f * (0.2F + f2 * f2 * 0.8F);
 				f1 = f1 * f2;
 				this.resetCooldown();
@@ -1159,7 +1165,7 @@ public abstract class EntityPlayer extends EntityLivingBase {
 					boolean flag2 = flag && this.fallDistance > 0.0F && !this.onGround && !this.isOnLadder()
 							&& !this.isInWater() && !this.isPotionActive(MobEffects.BLINDNESS) && !this.isRiding()
 							&& targetEntity instanceof EntityLivingBase;
-					flag2 = flag2 && !this.isSprinting();
+					flag2 = flag2 && !this.isSprinting() && !this.tcJabbing; // spear jabs don't crit
 
 					if (flag2) {
 						f *= 1.5F;
@@ -1180,7 +1186,8 @@ public abstract class EntityPlayer extends EntityLivingBase {
 						ItemStack itemstack = this.getHeldItem(EnumHand.MAIN_HAND);
 
 						if (itemstack.getItem() instanceof ItemSword
-								&& !(itemstack.getItem() instanceof net.minecraft.item.ItemTCMace)) { // the mace doesn't sweep
+								&& !(itemstack.getItem() instanceof net.minecraft.item.ItemTCMace) // the mace doesn't sweep
+								&& !(itemstack.getItem() instanceof net.minecraft.item.ItemSpear)) { // nor does the spear
 							flag3 = true;
 						}
 					}

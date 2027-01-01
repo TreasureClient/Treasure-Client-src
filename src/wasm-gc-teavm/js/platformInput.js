@@ -1075,10 +1075,11 @@ async function initPlatformInput(inputImports) {
 	/**
 	 * @param {number} grab
 	 */
-	// Treasure Client: raw mouse movement (unadjustedMovement, like Minecraft Java's Raw Input). Without it
-	// Chrome and Edge on Windows sometimes report one huge made-up move that jerks your view. It stays off
-	// on Chromebooks: there it sends the touchpad's unsmoothed movement, which made jumps worse (2026-11-20).
-	var tcRawFailed = /\bCrOS\b/.test(navigator.userAgent);
+	// Treasure Client: raw mouse movement (unadjustedMovement) is turned off everywhere. On Chromebooks it
+	// sends the touchpad's unsmoothed movement (jumps got worse, 2026-11-20); on Windows (turned on for a day,
+	// 2026-12-31) it skips the pointer speed and acceleration, which made aiming feel very wrong.
+	// Fake big jumps are dropped by tcAcceptMove in PlatformInput.java instead.
+	var tcRawFailed = true;
 	function tcRequestLock() {
 		if(tcRawFailed) {
 			const q = canvasElement.requestPointerLock();

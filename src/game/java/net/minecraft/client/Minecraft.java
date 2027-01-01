@@ -1260,9 +1260,22 @@ public class Minecraft implements IThreadListener {
 		}
 	}
 
-	/** Treasure Client — holding a modern spear on a multiplayer server. */
+	/**
+	 * Treasure Client — switching slots while holding a spear out lowers it first (like the modern
+	 * game), so a click in the same tick still attacks: with the spear's 4.5 block aim, at the new
+	 * item (spear to mace).
+	 */
+	private void tcBeforeSlotChange() {
+		if (this.player != null && this.player.isHandActive()
+				&& net.minecraft.item.ItemSpear.isSpear(this.player.getActiveItemStack())) {
+			this.playerController.onStoppedUsingItem(this.player);
+		}
+	}
+
+	/** Treasure Client — holding a modern spear (jab instead of a normal attack). */
 	private boolean tcSpearActive() {
-		return this.player != null && !this.isSingleplayer() && !this.player.isSpectator()
+		// also in singleplayer and Practice: our own server does the jab there (TCSpear)
+		return this.player != null && !this.player.isSpectator()
 				&& net.minecraft.item.ItemSpear.isSpear(this.player.getHeldItemMainhand());
 	}
 
@@ -1897,6 +1910,9 @@ public class Minecraft implements IThreadListener {
 				if (this.player.isSpectator()) {
 					this.ingameGUI.getSpectatorGui().onHotbarSelected(i);
 				} else if (!this.player.isCreative() || this.currentScreen != null || !flag1 && !flag) {
+					if (this.player.inventory.currentItem != i) {
+						this.tcBeforeSlotChange();
+					}
 					this.player.inventory.currentItem = i;
 				} else {
 					GuiContainerCreative.func_192044_a(this, i, flag1, flag);
@@ -2014,6 +2030,7 @@ public class Minecraft implements IThreadListener {
 							this.player.capabilities.setFlySpeed(f);
 						}
 					} else {
+						this.tcBeforeSlotChange();
 						this.player.inventory.changeCurrentItem(k);
 					}
 				}

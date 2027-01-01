@@ -281,11 +281,13 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 				boolean flag = false;
 				double d1 = d0;
 
+				// Treasure Client: a spear in the main hand aims at entities up to 4.5 blocks (modern attack_range)
+				double tcEntReach = net.minecraft.item.ItemSpear.entityReach(this.mc.player);
 				if (this.mc.playerController.extendedReach()) {
 					d1 = 6.0D;
 					d0 = d1;
 				} else {
-					if (d0 > 3.0D) {
+					if (d0 > tcEntReach) {
 						flag = true;
 					}
 				}
@@ -337,7 +339,7 @@ public class EntityRenderer implements IResourceManagerReloadListener {
 					}
 				}
 
-				if (this.pointedEntity != null && flag && vec3d.distanceTo(vec3d3) > 3.0D) {
+				if (this.pointedEntity != null && flag && vec3d.distanceTo(vec3d3) > tcEntReach) {
 					this.pointedEntity = null;
 					this.mc.objectMouseOver = new RayTraceResult(RayTraceResult.Type.MISS, vec3d3, (EnumFacing) null,
 							new BlockPos(vec3d3));
