@@ -1075,10 +1075,10 @@ async function initPlatformInput(inputImports) {
 	/**
 	 * @param {number} grab
 	 */
-	// Treasure Client: raw mouse movement (unadjustedMovement) is turned off: on Chromebooks it sends
-	// the touchpad's unsmoothed movement, which made the random view jumps worse (2026-11-20).
-	// tcRequestLock() still works if this is set back to false.
-	var tcRawFailed = true;
+	// Treasure Client: raw mouse movement (unadjustedMovement, like Minecraft Java's Raw Input). Without it
+	// Chrome and Edge on Windows sometimes report one huge made-up move that jerks your view. It stays off
+	// on Chromebooks: there it sends the touchpad's unsmoothed movement, which made jumps worse (2026-11-20).
+	var tcRawFailed = /\bCrOS\b/.test(navigator.userAgent);
 	function tcRequestLock() {
 		if(tcRawFailed) {
 			const q = canvasElement.requestPointerLock();
