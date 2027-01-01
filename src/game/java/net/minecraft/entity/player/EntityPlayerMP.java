@@ -339,6 +339,7 @@ public class EntityPlayerMP extends EntityPlayer implements IContainerListener {
 	 * Called to update the entity's position/logic.
 	 */
 	public void onUpdate() {
+		net.minecraft.tcpvp.TCSpear.tick(this); // Treasure Client: spear charge and speed tracking
 		this.interactionManager.updateBlockRemoving();
 		--this.respawnInvulnerabilityTicks;
 

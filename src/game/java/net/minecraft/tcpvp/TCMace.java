@@ -68,7 +68,8 @@ public final class TCMace {
 		tag.setTag("TCEnch", e);
 		net.minecraft.nbt.NBTTagCompound disp = tag.getCompoundTag("display");
 		net.minecraft.nbt.NBTTagList lore = disp.getTagList("Lore", 8);
-		String name = id.equals(DENSITY) ? "Density" : id.equals(BREACH) ? "Breach" : "Wind Burst";
+		String name = id.equals(DENSITY) ? "Density" : id.equals(BREACH) ? "Breach"
+				: id.equals("lunge") ? "Lunge" : "Wind Burst";
 		String[] roman = { "I", "II", "III", "IV", "V" };
 		lore.appendTag(new net.minecraft.nbt.NBTTagString("\u00a77" + name + " " + roman[Math.max(0, Math.min(4, lvl - 1))]));
 		disp.setTag("Lore", lore);
